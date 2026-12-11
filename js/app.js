@@ -1,14 +1,88 @@
 (function (root) {
     'use strict';
 
+    if (root.location && (root.location.protocol === 'http:' || root.location.protocol === 'https:') && !root.document.querySelector('script[data-website-id="fd925e67-f824-446c-9373-5c223c97369e"]')) {
+        const analytics = root.document.createElement('script');
+        analytics.defer = true;
+        analytics.src = 'https://cloud.umami.is/script.js';
+        analytics.dataset.websiteId = 'fd925e67-f824-446c-9373-5c223c97369e';
+        root.document.head.appendChild(analytics);
+    }
+
     const P = root.PixelPoke;
     const { Data, Generator, Sprite, CardPNG, Packs, Storage, Audio, HoloFX } = P;
     const $ = selector => root.document.querySelector(selector);
     const $$ = selector => Array.from(root.document.querySelectorAll(selector));
     const STAT_LABELS = { hp: 'HP', atk: '攻击', def: '防御', spa: '特攻', spd: '特防', spe: '速度' };
-    const FRAME_COLORS = { C: '#64748B', U: '#38BDF8', R: '#2563EB', RR: '#CA8A04', SR: '#FACC15', UR: '#E5BC3E' };
-    const PACK_SYMBOLS = { slim: '◈', fat: '♛', theme_flame: '焰', theme_ocean: '浪', theme_forest: '叶', theme_mystic: '月',
-        theme_iron: '盾', special_holo: '◇', special_alt: '◆', special_shiny: '✦', special_fullart: '▣', legend_gold_fat: '★' };
+    const RARITY_COLORS = { C: '#94A3B8', U: '#38BDF8', R: '#2563EB', RR: '#FACC15', SR: '#F97316', UR: '#A855F7' };
+    const ICON_PIXELS = {
+        pack: [[3,1,2,2],[7,1,2,2],[11,1,2,2],[3,3,10,2],[3,5,2,7],[11,5,2,7],[3,12,10,2],[3,14,2,1],[7,14,2,1],[11,14,2,1],[7,6,2,1],[6,7,4,2],[7,9,2,1]],
+        divine: [[7,1,2,4],[7,11,2,4],[1,7,4,2],[11,7,4,2],[3,3,2,2],[11,3,2,2],[3,11,2,2],[11,11,2,2],[7,7,2,2]],
+        trophy: [[4,2,8,6],[2,3,2,4],[12,3,2,4],[6,8,4,3],[4,11,8,2],[3,13,10,2]],
+        dex: [[2,2,2,12],[4,2,10,2],[4,12,10,2],[12,4,2,8],[6,5,4,2],[6,7,1,2],[9,7,1,2],[6,9,4,1]],
+        'sound-on': [[2,6,3,4],[5,4,3,8],[8,2,2,12],[11,4,2,8],[13,6,1,4]],
+        'sound-off': [[2,6,3,4],[5,4,3,8],[10,5,2,2],[12,7,2,2],[10,9,2,2],[12,5,2,2],[10,7,2,2],[12,9,2,2]],
+        'theme-dark': [[5,2,4,2],[3,4,3,2],[2,6,3,4],[3,10,3,2],[5,12,6,2],[6,10,6,2],[11,8,2,2],[12,1,2,1],[11,2,4,2],[12,4,2,1]],
+        'theme-light': [[6,5,4,6],[5,6,6,4],[7,1,2,3],[7,12,2,3],[1,7,3,2],[12,7,3,2],[3,3,2,2],[11,3,2,2],[3,11,2,2],[11,11,2,2]],
+        'star-solid': [[7,1,2,4],[5,5,6,2],[2,7,12,2],[4,9,8,2],[3,11,4,3],[9,11,4,3]],
+        'star-outline': [[7,1,2,4],[5,5,2,2],[9,5,2,2],[2,7,4,2],[10,7,4,2],[4,9,2,2],[10,9,2,2],[5,11,2,2],[9,11,2,2],[6,13,4,2]],
+        lock: [[6,1,4,2],[4,3,2,4],[10,3,2,4],[3,7,10,2],[3,9,4,4],[9,9,4,4],[7,12,2,1],[3,13,10,2]],
+        info: [[4,2,8,2],[2,4,2,8],[12,4,2,8],[4,12,8,2],[7,5,2,2],[7,8,2,3]],
+        flip: [[3,2,8,2],[2,4,2,3],[4,7,7,2],[10,5,2,2],[12,7,2,3],[5,12,8,2],[4,10,2,2],[2,12,2,2]],
+        close: [[3,2,2,2],[5,4,2,2],[7,6,2,2],[9,8,2,2],[11,10,2,2],[3,12,2,2],[5,10,2,2],[7,8,2,2],[9,6,2,2],[11,4,2,2]],
+        copy: [[2,1,9,2],[2,3,2,8],[4,5,10,2],[4,7,2,6],[12,7,2,6],[4,13,10,2]],
+        download: [[7,1,2,7],[4,6,3,3],[9,6,3,3],[3,10,10,2],[2,12,12,2]],
+        check: [[2,8,3,3],[5,10,2,2],[7,8,2,2],[9,6,2,2],[11,4,3,3]],
+        'chevron-l': [[9,3,2,2],[7,5,2,2],[5,7,2,2],[7,9,2,2],[9,11,2,2]],
+        'chevron-r': [[5,3,2,2],[7,5,2,2],[9,7,2,2],[7,9,2,2],[5,11,2,2]],
+        'tier-pseudo': [[6,1,4,2],[3,3,10,2],[2,5,12,7],[4,12,8,2],[6,6,4,4,1]],
+        'tier-legend': [[2,4,4,3,1],[10,4,4,3,1],[4,3,8,7],[6,10,4,3],[4,13,8,2],[7,5,2,3,1]],
+        'tier-mythical': [[7,1,2,5,1],[5,5,6,2,1],[2,7,4,2],[10,7,4,2],[6,9,4,4,1]],
+        gyro: [[7,1,2,3],[5,4,6,2],[3,6,2,5],[11,6,2,5],[5,11,6,2],[7,13,2,2],[7,7,2,3]],
+        'medal-locked': [[6,1,4,2],[3,3,2,2],[11,3,2,2],[2,5,2,6],[12,5,2,6],[3,11,2,2],[11,11,2,2],[6,13,4,2]]
+    };
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    function pixelIcon(name, size = 16) {
+        const svg = root.document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('class', 'px-icon');
+        svg.setAttribute('viewBox', '0 0 16 16');
+        svg.setAttribute('width', String(size));
+        svg.setAttribute('height', String(size));
+        svg.setAttribute('shape-rendering', 'crispEdges');
+        svg.setAttribute('aria-hidden', 'true');
+        (ICON_PIXELS[name] || ICON_PIXELS.info).forEach(([x, y, width, height, highlight]) => {
+            const rect = root.document.createElementNS(SVG_NS, 'rect');
+            rect.setAttribute('x', String(x));
+            rect.setAttribute('y', String(y));
+            rect.setAttribute('width', String(width));
+            rect.setAttribute('height', String(height));
+            rect.setAttribute('fill', 'currentColor');
+            if (highlight) rect.setAttribute('class', 'px-hi');
+            svg.appendChild(rect);
+        });
+        return svg;
+    }
+    function pixelIconSlot(name, size = 16) {
+        const slot = element('span', 'icon-slot');
+        slot.appendChild(pixelIcon(name, size));
+        return slot;
+    }
+    function renderIcons(container) {
+        container.querySelectorAll('[data-icon]').forEach(slot => {
+            slot.replaceChildren(pixelIcon(slot.dataset.icon, Number(slot.dataset.iconSize) || 16));
+            slot.setAttribute('aria-hidden', 'true');
+        });
+    }
+
+    function trackEvent(name, data) {
+        if (root.umami && typeof root.umami.track === 'function') root.umami.track(name, data);
+    }
+
+    function trackBigHit(cards, godPack = false) {
+        const hits = cards.filter(card => card.rarity === 'UR' || card.isDualEasterEgg || ['legendary', 'mythical'].includes(card.speciesTier));
+        if (godPack && hits.length === 0) hits.push(cards[0]);
+        hits.forEach(card => trackEvent('big_hit', { rarity: card.rarity, tier: card.speciesTier || 'normal', dual: Boolean(card.isDualEasterEgg) }));
+    }
     const EMBLEMS = {
         slim: ['000000000000','000111111000','001111111100','011222222110','011222222110','011113311110','011113311110','011444444110','011444444110','001111111100','000111111000','000000000000'],
         fat: ['100001100001','110011110011','111111111111','011111111110','001111111100','000122221000','000122221000','001111111100','011211112110','112211112211','111100001111','000000000000'],
@@ -26,6 +100,8 @@
     const bundleCache = new Map();
     const detailCleanups = new Map();
     const copyTimers = new WeakMap();
+    let recentPulls = [];
+    let telemetrySignature = '';
     let currentCard = Generator.generateFromSeed(0);
     let activeMode = 'packs';
     let selectedPack = 'slim';
@@ -63,7 +139,9 @@
         const button = $('#theme-toggle');
         if (button) {
             const light = theme === 'light';
-            button.replaceChildren(root.document.createTextNode(light ? '☀️ ' : '🌙 '), element('span', 'desktop-label', light ? '浅色' : '暗色'));
+            button.querySelector('[data-icon]').replaceChildren(pixelIcon(light ? 'theme-light' : 'theme-dark'));
+            button.querySelector('.desktop-label').textContent = light ? '浅色' : '深色';
+            button.setAttribute('aria-label', light ? '切换到深色主题' : '切换到浅色主题');
             button.setAttribute('aria-pressed', String(light));
         }
         if (Storage && typeof Storage.setTheme === 'function') Storage.setTheme(theme);
@@ -181,46 +259,75 @@
 
     function rarityBadge(card) {
         const badge = element('span', 'rarity-emblem', card.rarity);
-        badge.style.setProperty('--rarity-bg', FRAME_COLORS[card.rarity]);
-        badge.style.setProperty('--rarity-ink', ['U', 'RR', 'SR', 'UR'].includes(card.rarity) ? '#121A2D' : '#FFFFFF');
+        badge.style.setProperty('--rarity-bg', RARITY_COLORS[card.rarity]);
+        badge.style.setProperty('--rarity-ink', card.rarity === 'RR' ? '#422006' : card.rarity === 'SR' ? '#431407' : ['C', 'U'].includes(card.rarity) ? '#121A2D' : '#FFFFFF');
         return badge;
     }
 
     function eggBadges(card) {
         const wrap = element('span', 'egg-badges');
-        if (card.isDualEasterEgg) wrap.appendChild(element('span', 'egg-badge dual', '★ 双耀'));
-        if (card.isAltColor) wrap.appendChild(element('span', 'egg-badge alt' + (card.isDualEasterEgg ? ' micro' : ''), card.isDualEasterEgg ? '异色' : '◆ 异色'));
-        if (card.isShiny) wrap.appendChild(element('span', 'egg-badge shiny' + (card.isDualEasterEgg ? ' micro' : ''), card.isDualEasterEgg ? '闪光' : '✦ 闪光'));
+        if (card.isDualEasterEgg) { const badge = element('span', 'egg-badge dual'); badge.append(pixelIcon('star-solid', 12), root.document.createTextNode('双耀')); wrap.appendChild(badge); }
+        if (card.isAltColor) { const badge = element('span', 'egg-badge alt' + (card.isDualEasterEgg ? ' micro' : ''), card.isDualEasterEgg ? '异色' : '异色'); if (!card.isDualEasterEgg) badge.prepend(pixelIcon('star-solid', 12)); wrap.appendChild(badge); }
+        if (card.isShiny) { const badge = element('span', 'egg-badge shiny' + (card.isDualEasterEgg ? ' micro' : ''), card.isDualEasterEgg ? '闪光' : '闪光'); if (!card.isDualEasterEgg) badge.prepend(pixelIcon('star-solid', 12)); wrap.appendChild(badge); }
         return wrap;
+    }
+
+    function tierCrest(card, compact = false, iconOnly = false) {
+        const tier = ['pseudo', 'legendary', 'mythical'].includes(card.speciesTier) ? card.speciesTier : 'normal';
+        if (tier === 'normal') return null;
+        const labels = { pseudo: '准传说', legendary: '传说', mythical: '幻兽' };
+        const crest = element('span', 'tier-crest tier-' + tier + (compact ? ' is-compact' : '') + (iconOnly ? ' is-icon-only' : ''), iconOnly ? '' : compact ? ({ pseudo: '准传', legendary: '传说', mythical: '幻兽' }[tier]) : labels[tier]);
+        crest.setAttribute('aria-label', labels[tier]);
+        crest.title = labels[tier];
+        crest.prepend(pixelIcon('tier-' + (tier === 'legendary' ? 'legend' : tier), iconOnly ? 14 : 16));
+        return crest;
     }
 
     function artDimensions(card) {
         const mobile = root.innerWidth < 960;
-        if (card.rarity === 'SR') return mobile ? [176, 262] : [206, 296];
-        return mobile ? [160, 96] : [192, 112];
+        if (card.rarity === 'SR') return mobile ? [352, 524] : root.innerWidth >= 1600 ? [432, 616] : [412, 592];
+        return mobile ? [320, 192] : [384, 224];
     }
 
-    function drawSprite(canvas, card, frame = 0, scale = 2) {
+    function spiritScale(card, fullArt = false, mobile = root.innerWidth < 960) {
+        const { width } = getBundle(card);
+        if (fullArt) return width === 64 ? (mobile ? 2 : 3) : (mobile ? 4 : 5);
+        return width === 64 ? (mobile ? 2 : 3) : 4;
+    }
+
+    function drawSprite(canvas, card, frame = 0, scale = spiritScale(card)) {
         const context = canvas.getContext('2d');
+        const bundle = getBundle(card);
+        const sprite = bundle.frames[frame];
         context.clearRect(0, 0, canvas.width, canvas.height);
-        Sprite.drawBufferToContext(context, getBundle(card).frames[frame], Math.floor((canvas.width - 40 * scale) / 2), Math.floor((canvas.height - 40 * scale) / 2), scale);
+        context.imageSmoothingEnabled = false;
+        Sprite.drawBufferToContext(context, sprite, Math.floor((canvas.width - bundle.width * scale) / 2), Math.floor((canvas.height - bundle.height * scale) / 2), scale);
     }
 
     function drawArt(canvas, card, frame = 0, fullArt = false) {
         const context = canvas.getContext('2d');
+        const mobile = root.innerWidth < 960;
         context.clearRect(0, 0, canvas.width, canvas.height);
-        const scale = card.rarity === 'SR' ? 2 : 1;
-        const backdrop = Sprite.generateBackdrop(card, Math.floor(canvas.width / scale), Math.floor(canvas.height / scale));
-        Sprite.drawBufferToContext(context, backdrop, 0, 0, scale);
-        if (!fullArt && canvas.width !== 160 && !['RR', 'SR'].includes(card.rarity)) {
-            Sprite.drawBufferToContext(context, getBundle(card).frames[frame], Math.floor((canvas.width - 80) / 2), canvas.height - 92, 2);
+        const backdropScale = 2;
+        const backdrop = Sprite.generateBackdrop(card, Math.floor(canvas.width / backdropScale), Math.floor(canvas.height / backdropScale));
+        Sprite.drawBufferToContext(context, backdrop, 0, 0, backdropScale);
+        if (!fullArt && !['RR', 'SR'].includes(card.rarity)) {
+            const bundle = getBundle(card);
+            const scale = spiritScale(card, false, mobile);
+            const sprite = bundle.frames[frame];
+            const x = Math.round((canvas.width - bundle.width * scale) / 2);
+            const y = canvas.height - bundle.height * scale - (mobile ? 8 : 12);
+            Sprite.drawBufferToContext(context, sprite, x, Math.max(0, y), scale);
         }
     }
 
     function spriteLayer(card, className, scale) {
         const canvas = element('canvas', className);
-        canvas.width = 40 * scale;
-        canvas.height = 40 * scale;
+        const bundle = getBundle(card);
+        canvas.width = bundle.width * scale;
+        canvas.height = bundle.height * scale;
+        canvas.style.width = canvas.width + 'px';
+        canvas.style.height = canvas.height + 'px';
         canvas.dataset.seed = String(card.seed);
         canvas.dataset.spriteScale = String(scale);
         canvas.setAttribute('aria-hidden', 'true');
@@ -239,14 +346,16 @@
         return canvas;
     }
 
-    function miniSprite(card, width = 64, height = 48) {
+    function miniSprite(card, size = 64) {
+        const bundle = getBundle(card);
+        const scale = Math.max(1, Math.floor(size / bundle.width));
         const canvas = element('canvas', 'mini-sprite');
-        canvas.width = width;
-        canvas.height = height;
+        canvas.width = bundle.width * scale;
+        canvas.height = bundle.height * scale;
         canvas.setAttribute('aria-hidden', 'true');
         const context = canvas.getContext('2d');
         context.imageSmoothingEnabled = false;
-        Sprite.drawBufferToContext(context, getBundle(card).frames[0], Math.floor((width - 40) / 2), Math.floor((height - 40) / 2), 1);
+        Sprite.drawBufferToContext(context, bundle.frames[0], 0, 0, scale);
         return canvas;
     }
 
@@ -254,8 +363,12 @@
         const header = element('header', 'card-header');
         const top = element('div', 'head-line');
         const evolution = element('span', 'evolution-pill', card.evolutionStage);
-        if (back) top.append(element('span', 'card-id', card.id), evolution);
-        else top.append(evolution, element('span', 'card-gender', card.gender));
+        if (back) top.append(element('span', 'card-id', card.id));
+        else top.append(evolution);
+        const crest = tierCrest(card);
+        if (crest) top.appendChild(crest);
+        if (back) top.appendChild(evolution);
+        else top.appendChild(element('span', 'card-gender', card.gender));
         const name = element('div', 'card-name-line');
         name.append(element('h3', 'card-name', card.name), typeBadges(card));
         header.append(top, name);
@@ -266,9 +379,8 @@
         content.appendChild(cardHeader(card, false));
         const art = element('div', 'art-window');
         art.appendChild(makeArt(card));
-        if (card.rarity === 'RR') art.appendChild(spriteLayer(card, 'sprite-popout', root.innerWidth < 960 ? 3 : 4));
-        if (root.innerWidth < 960 && !['RR', 'SR'].includes(card.rarity)) art.appendChild(spriteLayer(card, 'mobile-spirit', 3));
-        if (card.rarity === 'SR') art.appendChild(spriteLayer(card, 'sr-spirit', root.innerWidth < 960 ? 4 : 5));
+        if (card.rarity === 'RR') art.appendChild(spriteLayer(card, 'sprite-popout', spiritScale(card)));
+        if (card.rarity === 'SR') art.appendChild(spriteLayer(card, 'sr-spirit', spiritScale(card, true)));
         if (card.isShiny || card.isAltColor) {
             const sparkles = element('div', 'card-sparkles');
             sparkles.setAttribute('aria-hidden', 'true');
@@ -285,13 +397,18 @@
             const category = element('span', 'move-category', move.category === '物理' ? '物' : move.category === '特殊' ? '特' : '变');
             category.dataset.category = move.category;
             category.setAttribute('aria-label', move.category);
-            row.append(typeBadge(move.type), element('span', 'move-name', move.name), category, element('span', 'move-power', move.power === null ? '—' : String(move.power)), element('span', 'move-info', 'ⓘ'));
-            const stats = '威力 ' + (move.power === null ? '—' : move.power) + ' · 命中 ' + (move.accuracy === null ? '必中' : move.accuracy + '%');
+            const info = element('span', 'move-info');
+            info.appendChild(pixelIcon('info', 12));
+            row.append(typeBadge(move.type), element('span', 'move-name', move.name), category, element('span', 'move-power', move.power === null ? '·' : String(move.power)), info);
+            const stats = '威力 ' + (move.power === null ? '·' : move.power) + ' · 命中 ' + (move.accuracy === null ? '必中' : move.accuracy + '%');
             bindEffectTrigger(row, effectDetails(move.name, move.effect || '暂无效果说明。', { move, stats }));
             moves.appendChild(row);
         });
         const footer = element('footer', 'card-footer card-panel');
-        footer.append(element('span', 'card-id', card.id), eggBadges(card), rarityBadge(card));
+        footer.appendChild(element('span', 'card-id', card.id));
+        if (card.sourceName) footer.appendChild(element('span', 'footer-source-word', '「' + card.sourceName + '」'));
+        else footer.appendChild(element('span', 'footer-source-word is-empty', ''));
+        footer.append(eggBadges(card), rarityBadge(card));
         content.append(moves, footer);
     }
 
@@ -359,14 +476,15 @@
         primaryRow.appendChild(abilityButton(card, 'primary', card.abilities.primary, '第一特性'));
         if (card.abilities.secondary) primaryRow.appendChild(abilityButton(card, 'secondary', card.abilities.secondary, '第二特性'));
         const hiddenRow = element('div', 'ability-row');
-        hiddenRow.appendChild(abilityButton(card, 'hidden', card.abilities.hidden, '隐藏特性 · 梦特'));
+        if (card.abilities.hidden === null) hiddenRow.appendChild(element('span', 'hidden-ability-absent', '隐藏特性：无'));
+        else hiddenRow.appendChild(abilityButton(card, 'hidden', card.abilities.hidden, '隐藏特性'));
         abilities.append(primaryRow, hiddenRow);
         content.append(abilities, makeStats(card), makeMatchups(card));
     }
 
     function abilityButton(card, key, name, role) {
         const button = element('button', 'ability-chip' + (key === 'hidden' ? ' is-hidden-ability' : ''), name);
-        button.appendChild(element('span', 'ability-hint', '?'));
+        button.appendChild(pixelIcon('info', 12));
         bindEffectTrigger(button, effectDetails(name, card.abilities.descriptions[key] || Data.getAbilityDescription(name), { role, hiddenAbility: key === 'hidden' }));
         return button;
     }
@@ -407,7 +525,7 @@
         flipper.classList.add('is-flipping');
         stage.querySelectorAll('.card-tilt-layer').forEach(layer => layer.dispatchEvent(new Event('tilt-reset')));
         const button = stage.querySelector('.flip-button');
-        button.textContent = flipped ? '↺ 翻回正面' : '↻ 翻面查看数据';
+        button.replaceChildren(pixelIcon('flip'), root.document.createTextNode(flipped ? ' 翻回正面' : ' 翻面查看数据'));
         button.setAttribute('aria-pressed', String(flipped));
         Audio.play('card-flip');
         root.setTimeout(() => flipper.classList.remove('is-flipping'), HoloFX.reducedMotion() ? 0 : 440);
@@ -424,16 +542,17 @@
         flipper.tabIndex = root.innerWidth < 960 ? 0 : -1;
         flipper.setAttribute('aria-label', '精灵卡牌，移动端点击翻面');
         flipper.append(makeCardFace(card), makeCardFace(card, true));
-        flipper.addEventListener('click', () => toggleFlip(stage));
+        flipper.addEventListener('click', event => { if (HoloFX.consumeTiltClick(flipper)) { event.stopPropagation(); return; } toggleFlip(stage); });
         flipper.addEventListener('keydown', event => {
             if (event.target !== flipper) return;
             if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleFlip(stage); }
         });
-        const flip = actionButton('↻ 翻面查看数据', 'flip-button', () => toggleFlip(stage));
+        const flip = actionButton('翻面查看数据', 'flip-button', () => toggleFlip(stage));
+        flip.prepend(pixelIcon('flip'));
         flip.setAttribute('aria-pressed', 'false');
         stage.append(flipper, flip);
-        const tools = element('div', 'card-utilities');
-        const share = actionButton('复制分享链接', 'share-button', () => copyText(buildShareLink(card), share, '已复制链接 ✓'));
+        const tools = element('div', 'card-utilities card-tools');
+        const share = actionButton('复制分享链接', 'share-button', () => copyText(buildShareLink(card), share, '已复制链接'));
         const collect = actionButton('', 'collect-button', () => {
             Storage.toggleCollect(card);
             syncCollectionButtons();
@@ -443,8 +562,23 @@
             showStorageNotice();
         });
         collect.dataset.id = card.id;
-        const download = actionButton('保存双面卡 PNG', 'save-card-button', () => exportImage(download, () => CardPNG.downloadCardPNG(card, getBundle(card))));
-        tools.append(share, collect, download);
+        const download = actionButton('保存双面卡 PNG', 'save-card-button', () => exportImage(download, () => CardPNG.downloadCardPNG(card, getBundle(card)), 'card'));
+        const gyro = actionButton('体感倾斜', 'gyro-toggle', async () => {
+            if (HoloFX.gyro.isEnabled()) { HoloFX.gyro.stop(); syncGyroButtons(); return; }
+            if (!root.DeviceOrientationEvent || HoloFX.reducedMotion()) { showStatus(HoloFX.reducedMotion() ? '系统已启用减少动态效果，体感倾斜已停用。' : '当前环境不支持陀螺仪，可在卡面上按住拖动欣赏折光。'); return; }
+            let permission = 'granted';
+            if (typeof root.DeviceOrientationEvent.requestPermission === 'function') {
+                try { permission = await root.DeviceOrientationEvent.requestPermission(); }
+                catch (error) { if (!['NotAllowedError', 'SecurityError'].includes(error.name)) throw error; permission = 'denied'; }
+            }
+            if (permission !== 'granted' || !HoloFX.gyro.start()) { showStatus('未获得陀螺仪权限，可直接在卡面上按住拖动欣赏折光。'); return; }
+            showStatus('体感倾斜已开启。按住卡面拖动也可调整折光。');
+            syncGyroButtons();
+        });
+        gyro.id = container.id === 'single-detail' ? 'gyro-toggle' : container.id + '-gyro-toggle';
+        gyro.setAttribute('aria-pressed', String(HoloFX.gyro.isEnabled()));
+        gyro.prepend(pixelIcon('gyro'));
+        tools.append(share, collect, download, gyro);
         container.append(stage, tools);
         detailCleanups.set(container, HoloFX.mount(stage));
         syncCollectionButtons();
@@ -453,9 +587,14 @@
     function syncCollectionButtons() {
         $$('.collect-button').forEach(button => {
             const collected = Storage.isCollected(button.dataset.id);
-            button.textContent = collected ? '★ 已收藏' : '☆ 收藏';
+            button.replaceChildren(pixelIcon(collected ? 'star-solid' : 'star-outline'), root.document.createTextNode(collected ? ' 已收藏' : ' 收藏'));
             button.setAttribute('aria-pressed', String(collected));
         });
+    }
+
+    function syncGyroButtons() {
+        const enabled = HoloFX.gyro.isEnabled();
+        $$('.gyro-toggle').forEach(button => { button.setAttribute('aria-pressed', String(enabled)); button.classList.toggle('is-selected', enabled); });
     }
 
     function buildShareLink(card) {
@@ -466,7 +605,7 @@
         return url.href;
     }
 
-    async function copyText(text, button, success = '已复制 ✓') {
+    async function copyText(text, button, success = '已复制') {
         if (button.dataset.label === undefined) button.dataset.label = button.textContent;
         let copied = false;
         if (root.navigator.clipboard && root.isSecureContext) {
@@ -494,11 +633,11 @@
         }
     }
 
-    async function exportImage(button, save) {
+    async function exportImage(button, save, kind) {
         const original = button.textContent;
         button.disabled = true;
         button.textContent = '导出中...';
-        try { await save(); }
+        try { await save(); trackEvent('card_export', { kind }); }
         finally { button.disabled = false; button.textContent = original; }
     }
 
@@ -556,10 +695,13 @@
     function loadName(rawName, record = true) {
         if (root.confetti && typeof root.confetti.reset === 'function') root.confetti.reset();
         const name = rawName.trim().normalize('NFC');
-        if (Array.from(name).length > 32) { invalidId('名字或关键词最多 32 个字符，请缩短后再试。'); return; }
+        if (Array.from(name).length > 8) { invalidId('名字或词语最多 8 个字符，请缩短后再试。'); $('#name-input').setAttribute('aria-invalid', 'true'); return false; }
         const card = name ? Generator.generateFromName(name) : Generator.generateRandom();
+        trackEvent('single_divine', { mode: name ? 'name' : 'random', length: Array.from(name).length });
+        trackBigHit([card]);
         $('#id-error').hidden = true;
         $('#id-input').setAttribute('aria-invalid', 'false');
+        $('#name-input').setAttribute('aria-invalid', 'false');
         switchMode('single');
         renderDetail($('#single-detail'), card);
         Audio.playRevealForCard(card);
@@ -569,6 +711,7 @@
             renderHeader();
         }
         if (record) updateUrl(name ? 'name' : 'id', name || card.id);
+        return true;
     }
 
     function clockText(milliseconds) {
@@ -583,14 +726,60 @@
         $('#slim-charge-text').textContent = '标准包 ' + state.charge.slimCount + '/20 · ' + (full ? '已满' : clockText(charge.nextChargeInMs));
         $('#slim-charge-bar').style.width = (full ? 100 : (1 - charge.nextChargeInMs / 30000) * 100) + '%';
         const fat = $('#fat-charge-text');
-        fat.replaceChildren(root.document.createTextNode('豪华包进度 ' + state.fatMilestoneProgress + '/50'));
-        if (state.inventory.fat > 0) fat.appendChild(element('b', 'pending', '待开 ×' + state.inventory.fat));
+        fat.replaceChildren(root.document.createTextNode('豪华'), element('span', 'desktop-label', '包进度'), root.document.createTextNode(' ' + state.fatMilestoneProgress + '/50'));
+        if (state.inventory.fat > 0) {
+            const pending = element('b', 'pending');
+            pending.append(root.document.createTextNode('待开'), element('span', 'desktop-label', ' '), root.document.createTextNode('×' + state.inventory.fat));
+            fat.appendChild(pending);
+        }
         $('#fat-charge-bar').style.width = state.fatMilestoneProgress * 2 + '%';
         $('#collection-count').textContent = String(Storage.getCollection().length);
-        $('#audio-toggle').replaceChildren(root.document.createTextNode(Audio.isMuted() ? '🔇 ' : '🔊 '), element('span', 'desktop-label', Audio.isMuted() ? '静音' : '音效开'));
+        $('#audio-toggle').querySelector('[data-icon]').replaceChildren(pixelIcon(Audio.isMuted() ? 'sound-off' : 'sound-on'));
+        $('#audio-toggle').querySelector('.desktop-label').textContent = Audio.isMuted() ? '静音' : '音效开';
         $('#audio-toggle').setAttribute('aria-pressed', String(!Audio.isMuted()));
         $('#audio-toggle').setAttribute('aria-label', '音效开关，当前' + (Audio.isMuted() ? '静音' : '音效开'));
+        renderTelemetry();
         if (!packBusy && !$('#pack-arena').hidden) updateTearAvailability();
+    }
+
+    function renderTelemetry() {
+        const state = Storage.getState();
+        const stats = Storage.getStats();
+        const signature = [stats.totalPacks, stats.pity.sinceRR, stats.pity.sinceSR, stats.fatMilestoneProgress, state.inventory.fat, selectedPack, inventoryCount(selectedPack, state), recentPulls.map(card => card.id).join(',')].join(':');
+        if (signature === telemetrySignature) return;
+        telemetrySignature = signature;
+        const rail = $('#pack-telemetry');
+        rail.replaceChildren();
+        const pity = element('section', 'telemetry-card px-notched');
+        pity.append(element('h2', 'rail-heading', '保底进度'));
+        pity.append(telemetryMeter('RR+ 保底', stats.pity.sinceRR, 5), telemetryMeter('SR+ 保底', stats.pity.sinceSR, 15), telemetryMeter('豪华包里程碑', stats.fatMilestoneProgress, 50, true));
+        const meta = Packs.PACK_TYPES[selectedPack];
+        const packCard = element('section', 'telemetry-card px-notched');
+        packCard.append(element('h2', 'rail-heading', '当前补充包'), element('strong', 'rail-pack-name', meta.name), element('p', 'rail-pack-note', meta.cardCount + ' 张装 · ' + meta.badgeText));
+        if (selectedPack === 'slim') packCard.append(element('p', 'rail-rate', 'RR+ 约 5 包内保障 · SR+ 约 15 包内保障'));
+        else packCard.append(element('p', 'rail-rate', meta.description));
+        const recent = element('section', 'telemetry-card recent-card px-notched');
+        recent.append(element('h2', 'rail-heading', '最近抽卡'));
+        if (recentPulls.length === 0) recent.appendChild(element('p', 'rail-empty', '暂未开包 · 首次开包后记录最近 3 张卡牌'));
+        recentPulls.slice(0, 3).forEach(card => {
+            const row = actionButton('', 'recent-pull', () => openFocus([card], 0));
+            row.dataset.rarity = card.rarity;
+            row.append(miniSprite(card, 48), element('strong', '', card.name), rarityBadge(card));
+            const crest = tierCrest(card, true);
+            if (crest) row.appendChild(crest);
+            recent.appendChild(row);
+        });
+        rail.append(pity, packCard, recent);
+    }
+
+    function telemetryMeter(label, current, target, gold = false) {
+        const row = element('div', 'telemetry-meter' + (gold ? ' is-gold' : ''));
+        const track = element('span', 'px-recessed meter-track');
+        const fill = element('i');
+        fill.style.width = Math.min(100, current / target * 100) + '%';
+        track.appendChild(fill);
+        row.append(element('span', '', label), track, element('b', 'mono', current + '/' + target));
+        return row;
     }
 
     function inventoryCount(packId, state = Storage.getState()) {
@@ -601,25 +790,66 @@
         const selector = $('#pack-selector');
         selector.replaceChildren();
         const state = Storage.getState();
-        const other = Packs.PACK_ORDER.filter(id => id !== 'slim' && id !== 'fat');
-        const order = ['slim', 'fat', ...other.filter(id => inventoryCount(id, state) > 0), ...other.filter(id => inventoryCount(id, state) === 0)];
-        order.forEach(id => {
-            const meta = Packs.PACK_TYPES[id];
-            const count = inventoryCount(id, state);
-            const locked = count === 0 && id !== 'slim' && id !== 'fat';
-            const button = actionButton('', 'pack-option' + (locked ? ' is-locked' : ''), () => {
-                if (packBusy) return;
-                if (locked) { openDrawer('stats', 'achievements'); return; }
-                selectPack(id);
+        const groups = [
+            ['常驻补充包', Packs.PACK_ORDER.filter(id => id === 'slim' || id === 'fat')],
+            ['主题补充包', Packs.PACK_ORDER.filter(id => Packs.PACK_TYPES[id].category === 'theme')],
+            ['特选尊享包', Packs.PACK_ORDER.filter(id => Packs.PACK_TYPES[id].category === 'special')]
+        ];
+        groups.forEach(([title, ids]) => {
+            const group = element('section', 'pack-group');
+            group.appendChild(element('h2', 'pack-group-heading', title));
+            ids.forEach(id => {
+                const meta = Packs.PACK_TYPES[id];
+                const count = inventoryCount(id, state);
+                const locked = count === 0 && id !== 'slim' && id !== 'fat';
+                const button = actionButton('', 'pack-option' + (locked ? ' is-locked' : ''), () => {
+                    if (packBusy) return;
+                    if (locked) { openDrawer('stats', 'achievements'); return; }
+                    selectPack(id);
+                });
+                button.dataset.pack = id;
+                button.disabled = packBusy;
+                button.setAttribute('aria-label', meta.name + '，' + meta.cardCount + '张，' + (locked ? '成就获取' : '库存 ' + count));
+                button.setAttribute('aria-pressed', String(selectedPack === id));
+                const status = locked ? '成就获取' : id === 'slim' ? count + '/20 · 5张' : '×' + count + ' · ' + meta.cardCount + '张';
+                button.append(miniPackIcon(id), element('strong', '', id === 'slim' ? '标准补充包' : meta.name));
+                const small = element('small');
+                if (locked) small.append(pixelIcon('lock', 12), root.document.createTextNode(' ' + status));
+                else small.textContent = status;
+                button.appendChild(small);
+                group.appendChild(button);
             });
-            button.dataset.pack = id;
-            button.disabled = packBusy;
-            button.setAttribute('aria-label', meta.name + '，' + meta.cardCount + '张，' + (locked ? '成就获取' : '库存 ' + count));
-            button.setAttribute('aria-pressed', String(selectedPack === id));
-            const label = id === 'slim' ? '标准补充包' : meta.name;
-            button.append(element('span', 'mini-wrapper', PACK_SYMBOLS[id]), element('strong', '', label), element('small', '', locked ? '▣ 成就获取' : id === 'slim' ? count + '/20 · 5张' : '×' + count + ' · ' + meta.cardCount + '张'));
-            selector.appendChild(button);
+            selector.appendChild(group);
+            group.querySelectorAll('.mini-wrapper').forEach(drawMiniPackIcon);
         });
+    }
+
+    function miniPackIcon(packId) {
+        const wrapper = element('span', 'mini-wrapper');
+        const canvas = element('canvas');
+        canvas.width = 24;
+        canvas.height = 32;
+        canvas.setAttribute('aria-hidden', 'true');
+        wrapper.appendChild(canvas);
+        wrapper.dataset.pack = packId;
+        return wrapper;
+    }
+
+    function drawMiniPackIcon(wrapper) {
+        const packId = wrapper.dataset.pack;
+        const context = wrapper.querySelector('canvas').getContext('2d');
+        const style = root.getComputedStyle(wrapper);
+        const colors = { '1': style.getPropertyValue('--pack-trim').trim(), '2': style.getPropertyValue('--pack-base').trim(), '3': '#0B101C', '4': '#F8FAFC' };
+        context.imageSmoothingEnabled = false;
+        context.fillStyle = colors['2'];
+        context.fillRect(2, 2, 20, 28);
+        context.fillStyle = colors['1'];
+        context.fillRect(2, 2, 20, 2);
+        EMBLEMS[packId].forEach((row, y) => Array.from(row).forEach((value, x) => {
+            if (value === '0') return;
+            context.fillStyle = colors[value] || colors['1'];
+            context.fillRect(x + 6, y + 8, 1, 1);
+        }));
     }
 
     function drawEmblem(canvas, packId) {
@@ -680,10 +910,13 @@
         const light = HoloFX.getLight(sealedPackResult === null ? { rarity: 'C' } : sealedPackResult);
         wrapper.dataset.glow = light.rarity;
         wrapper.style.setProperty('--reveal-light', 'linear-gradient(90deg, ' + light.colors.join(',') + ')');
-        wrapper.append(element('div', 'pack-ground'), element('div', 'pack-cap'));
+        wrapper.append(element('div', 'pack-ground'));
+        const cap = element('div', 'pack-cap');
+        cap.append(element('div', 'pack-cap-intact'), element('div', 'pack-cap-peel'));
+        wrapper.appendChild(cap);
         const tear = element('div', 'tear-zone');
         tear.setAttribute('aria-hidden', 'true');
-        const hint = element('span', 'tear-hint', '从卡包外侧任意方向横划顶部封口撕开');
+        const hint = element('span', 'tear-hint slash-hint', '在舞台任意位置横划或斜划撕开');
         const print = element('div', 'pack-print');
         print.append(element('strong', 'pack-brand', 'PixelMon Card'), element('span', 'pack-subbrand', '像素精灵卡牌'));
         const emblem = element('canvas', 'pack-emblem');
@@ -691,10 +924,12 @@
         emblem.height = 16;
         emblem.setAttribute('aria-hidden', 'true');
         print.append(emblem, element('strong', 'pack-title', meta.name), element('span', 'pack-count', meta.cardCount + ' 张装'));
-        wrapper.append(tear, print, element('div', 'rarity-preview'));
+        const preview = element('div', 'rarity-preview');
+        preview.style.background = 'linear-gradient(90deg, ' + light.colors.join(',') + ')';
+        wrapper.append(tear, print, preview);
         const button = actionButton('快速划开', 'primary tear-button', () => openSelectedPack({ slashArena }));
         button.id = 'tear-button';
-        const note = element('p', 'pack-note');
+        const note = element('p', 'pack-note pack-caption');
         note.id = 'pack-note';
         const help = actionButton('查看解锁成就', 'pack-help', () => openDrawer('stats', 'achievements'));
         help.id = 'pack-help';
@@ -724,7 +959,7 @@
         button.textContent = count > 0 ? '快速划开' : selectedPack === 'slim' ? '标准包充能中 (' + clockText(charge.nextChargeInMs) + ')' : selectedPack === 'fat' ? '还差 ' + (50 - state.fatMilestoneProgress) + ' 抽免费获赠豪华补充包' : '库存已空 · 通过成就获取';
         const tear = $('#pack-arena .slash-arena');
         tear.dataset.disabled = String(count === 0);
-        tear.setAttribute('aria-label', '从卡包外侧任意方向横划顶部封口撕开');
+        tear.setAttribute('aria-label', '在舞台任意位置横划或斜划撕开');
         $('#pack-note').textContent = selectedPack === 'slim' ? '5张装 · RR+ 保底 ' + state.pity.sinceRR + '/5 · SR+ 保底 ' + state.pity.sinceSR + '/15' : Packs.PACK_TYPES[selectedPack].cardCount === 25 ? '25张装 · 第24张 RR+ · 第25张 ' + (selectedPack === 'legend_gold_fat' ? 'UR' : 'RR / SR / UR') : '5张装 · ' + Packs.PACK_TYPES[selectedPack].badgeText;
         if (count === 0 && selectedPack === 'slim') $('#pack-note').textContent = '每 30 秒自动充能 1 包（上限 20 包）';
         const emptyRewardPack = count === 0 && selectedPack !== 'slim' && selectedPack !== 'fat';
@@ -749,8 +984,12 @@
             if (!consumed.ok) throw new Error(consumed.reason);
             pendingSealedPacks.delete(packId);
             packResult = result;
+            recentPulls = [...result.cards.slice().reverse(), ...recentPulls].slice(0, 3);
+            telemetrySignature = '';
             newCardIds = new Set(result.cards.filter(card => !before.discoveredTypes.includes(card.primaryType) || (card.secondaryType && !before.discoveredTypes.includes(card.secondaryType)) || before.bestBstCard === null || card.bst > before.bestBstCard.bst).map(card => card.id));
             Storage.recordPackOpen(result, Date.now());
+            trackEvent('pack_open', { pack: result.packId, count: result.cards.length, highest: result.highestRarity, godPack: result.isGodPack });
+            trackBigHit(result.cards, result.isGodPack);
             const newAchievements = unlockAchievements(false);
             renderHeader();
             await HoloFX.tearPack($('#pack-arena .booster-pack'), result);
@@ -778,8 +1017,8 @@
     function resultHeading(title, caption, controls) {
         const heading = element('header', 'section-heading');
         const text = element('div');
-        if (caption) text.appendChild(element('span', 'eyebrow', caption));
         text.appendChild(element('h2', '', title));
+        if (caption) text.appendChild(element('span', 'result-caption', caption));
         heading.append(text, controls);
         return heading;
     }
@@ -793,7 +1032,11 @@
         const panel = $('#pack-reveal');
         panel.hidden = false;
         panel.replaceChildren();
-        if (packResult.isGodPack) panel.appendChild(element('div', 'god-banner', '★ GOD PACK · 神包降临 ★'));
+        if (packResult.isGodPack) {
+            const banner = element('div', 'god-banner', 'GOD PACK · 神包降临');
+            banner.prepend(pixelIcon('trophy'));
+            panel.appendChild(banner);
+        }
         const count = packResult.cards.length;
         const tools = element('div', 'button-group');
         tools.appendChild(actionButton(count === 25 ? '一键全翻 (25张)' : '一键全翻', count === 25 ? 'primary' : '', () => revealAll(false)));
@@ -840,6 +1083,14 @@
         await HoloFX.revealCard(preview, card, packResult.cards.length === 25);
         if (generation !== revealGeneration) return;
         if (card.rarity === 'UR' || card.isDualEasterEgg) HoloFX.burst(card);
+        const crest = tierCrest(card);
+        const oldCallout = $('#pack-reveal .tier-callout');
+        if (oldCallout) oldCallout.remove();
+        if (crest) {
+            const callout = element('div', 'tier-callout px-notched');
+            callout.append(tierCrest(card), element('strong', '', ({ pseudo: '准传说精灵现身', legendary: '传说精灵降临', mythical: '幻兽降临' })[card.speciesTier]), element('span', '', ({ pseudo: 'PSEUDO-LEGENDARY', legendary: 'LEGENDARY', mythical: 'MYTHICAL' })[card.speciesTier]));
+            $('#pack-reveal').insertBefore(callout, $('#pack-reveal .reveal-stack'));
+        }
         revealedCount++;
         const advance = () => {
             if (!revealBusy || generation !== revealGeneration) return;
@@ -899,14 +1150,19 @@
         tile.dataset.id = card.id;
         tile.dataset.index = String(index);
         tile.dataset.rarity = card.rarity;
-        tile.style.setProperty('--mini-border', FRAME_COLORS[card.rarity]);
+        tile.dataset.glow = HoloFX.getLight(card).rarity;
+        tile.style.setProperty('--mini-border', RARITY_COLORS[card.rarity]);
         tile.setAttribute('aria-label', card.name + '，' + card.rarity + (card.isDualEasterEgg ? '，双耀' : '') + '，点击检视');
         tile.setAttribute('aria-pressed', 'false');
         const top = element('div', 'mini-top');
         top.appendChild(rarityBadge(card));
+        const crest = tierCrest(card, true, fat);
+        if (crest) { if (fat) top.prepend(crest); else top.appendChild(crest); }
         if (card.isDualEasterEgg || card.isAltColor || card.isShiny) {
             const variant = card.isDualEasterEgg ? 'dual' : card.isAltColor ? 'alt' : 'shiny';
-            top.appendChild(element('span', 'mini-egg ' + variant, card.isDualEasterEgg ? '★ 双耀' : card.isAltColor ? '异色' : '闪光'));
+            const egg = element('span', 'mini-egg ' + variant, card.isDualEasterEgg ? '双耀' : card.isAltColor ? '异色' : '闪光');
+            if (card.isDualEasterEgg) egg.prepend(pixelIcon('star-solid', 12));
+            top.appendChild(egg);
         }
         if (newCardIds.has(card.id)) top.appendChild(element('span', 'new-badge', 'NEW'));
         const dots = element('div', 'mini-types');
@@ -916,7 +1172,7 @@
             dot.setAttribute('aria-hidden', 'true');
             dots.appendChild(dot);
         });
-        tile.append(top, miniSprite(card, fat ? 64 : 80, 48), element('strong', '', card.name), dots);
+        tile.append(top, miniSprite(card), element('strong', '', card.name), dots);
         return tile;
     }
 
@@ -937,7 +1193,11 @@
         panel.replaceChildren();
         summaryFilter = 'all';
         const fat = packResult.cards.length === 25;
-        if (packResult.isGodPack) panel.appendChild(element('div', 'god-banner', '★ GOD PACK · 神包降临 ★'));
+        if (packResult.isGodPack) {
+            const banner = element('div', 'god-banner', 'GOD PACK · 神包降临');
+            banner.prepend(pixelIcon('trophy'));
+            panel.appendChild(banner);
+        }
         const tools = element('div', 'button-group');
         const reopen = actionButton('再开一包', 'primary', () => selectPack(selectedPack));
         reopen.id = 'reopen-pack';
@@ -947,6 +1207,9 @@
         const heading = resultHeading(packResult.packMeta.name + ' · ' + packResult.cards.length + '张成果', null, tools);
         const counts = ['UR', 'SR', 'RR', 'R'].map(rarity => rarity + ' ×' + packResult.cards.filter(card => card.rarity === rarity).length);
         counts.push('彩蛋 ×' + packResult.cards.filter(card => card.isAltColor || card.isShiny).length);
+        counts.push('准传说 ×' + packResult.cards.filter(card => card.speciesTier === 'pseudo').length);
+        counts.push('传说 ×' + packResult.cards.filter(card => card.speciesTier === 'legendary').length);
+        counts.push('幻兽 ×' + packResult.cards.filter(card => card.speciesTier === 'mythical').length);
         heading.firstChild.appendChild(element('p', 'summary-counts', counts.join(' · ')));
         panel.appendChild(heading);
         if (fat) {
@@ -1069,10 +1332,11 @@
             const count = stats.rarityCounts[rarity];
             const rate = stats.totalCards ? count / stats.totalCards * 100 : 0;
             const row = element('div', 'rarity-row');
+            row.dataset.rarity = rarity;
             const track = element('span', 'progress-track');
             const fill = element('i');
             fill.style.setProperty('--progress', rate + '%');
-            fill.style.setProperty('--rarity-color', FRAME_COLORS[rarity]);
+            fill.style.setProperty('--rarity-color', RARITY_COLORS[rarity]);
             track.appendChild(fill);
             row.append(element('b', '', rarity), track, element('span', '', count + '张'), element('span', '', rate.toFixed(1) + '%'));
             rarities.appendChild(row);
@@ -1081,11 +1345,15 @@
         const counters = element('div', 'metric-grid egg-metrics');
         counters.append(metric('异色', stats.altColorCount), metric('闪光', stats.shinyCount), metric('双耀', stats.dualEasterEggCount), metric('神包', stats.godPackCount));
         eggs.appendChild(counters);
+        const tiers = element('div', 'metric-grid tier-metrics');
+        tiers.append(metric('准传说', stats.pseudoCount || 0), metric('传说', stats.legendaryCount || 0), metric('幻兽', stats.mythicalCount || 0));
+        eggs.appendChild(tiers);
         const discovery = drawerSection('18 属性发现墙', stats.discoveredTypes.length + ' / 18');
         const wall = element('div', 'discovery-wall');
         Data.TYPES.forEach(type => {
             const seen = stats.discoveredTypes.includes(type.id);
             const tile = typeBadge(type.id, 'type-tile' + (seen ? '' : ' is-unseen'));
+            if (seen) tile.prepend(pixelIcon('check', 10));
             tile.dataset.type = type.id;
             tile.setAttribute('aria-label', type.name + '属性（' + (seen ? '已遇见' : '尚未遇见') + '）');
             wall.appendChild(tile);
@@ -1105,7 +1373,7 @@
                 recordGrid.appendChild(button);
             });
             records.appendChild(recordGrid);
-        } else records.appendChild(element('p', 'record-empty', '暂未记录 — 开启首包即可记录你的最强精灵'));
+        } else records.appendChild(element('p', 'record-empty', '暂未记录 · 开启首包即可记录你的最强精灵'));
         const details = element('details', 'pack-count-details');
         details.appendChild(element('summary', '', '查看全部卡包开启数'));
         const list = element('div', 'pack-count-list');
@@ -1131,7 +1399,9 @@
             const progress = achievement.getProgress(stats);
             const row = element('article', 'achievement-row' + (unlocked ? ' is-unlocked' : ''));
             row.dataset.achievement = achievement.id;
-            row.appendChild(element('span', 'achievement-medal', unlocked ? '★' : '◇'));
+            const medal = element('span', 'achievement-medal');
+            medal.appendChild(pixelIcon(unlocked ? 'trophy' : 'medal-locked'));
+            row.appendChild(medal);
             const content = element('div');
             content.append(element('strong', '', achievement.title), element('p', '', achievement.description));
             const progressLine = element('div', 'achievement-progress');
@@ -1142,7 +1412,9 @@
             progressLine.append(track, element('span', '', Math.min(progress.current, progress.target) + '/' + progress.target));
             content.appendChild(progressLine);
             const reward = element('div', 'achievement-reward', '赠：' + Packs.PACK_TYPES[achievement.rewardPackId].name + (achievement.rewardCount > 1 ? ' ×' + achievement.rewardCount : ''));
-            reward.appendChild(element('b', unlocked ? 'is-granted' : '', unlocked ? '已发放 ✓' : '未解锁'));
+            const grant = element('b', unlocked ? 'is-granted' : '', unlocked ? '已发放' : '未解锁');
+            if (unlocked) grant.prepend(pixelIcon('check', 12));
+            reward.appendChild(grant);
             row.append(content, reward);
             list.appendChild(row);
         });
@@ -1168,6 +1440,7 @@
             const card = Generator.generateFromSeed(entry.seed, { sourceName: entry.sourceName });
             const row = element('article', 'collection-row' + (currentCard.id === entry.id ? ' is-active' : ''));
             row.dataset.id = entry.id;
+            row.dataset.rarity = card.rarity;
             const inspect = actionButton('', 'collection-inspect', () => {
                 closeDrawer(false);
                 openFocus(entries.map(item => Generator.generateFromSeed(item.seed, { sourceName: item.sourceName })), entries.indexOf(entry));
@@ -1283,6 +1556,7 @@
     $('#collection-button').addEventListener('click', () => openDrawer('collection'));
     $('#audio-toggle').addEventListener('click', () => { Audio.toggleMuted(); renderHeader(); Audio.play('click'); });
     $('#theme-toggle').addEventListener('click', () => { setTheme(theme === 'dark' ? 'light' : 'dark'); Audio.play('click'); });
+    root.addEventListener('holo-gyro-change', syncGyroButtons);
     $('#effect-sheet-close').addEventListener('click', hideEffectSheet);
     $('#effect-scrim').addEventListener('click', hideEffectSheet);
     $('#slim-charge').addEventListener('click', () => { if (!packBusy) { switchMode('packs'); selectPack('slim'); } });
@@ -1302,7 +1576,7 @@
     $('#achievement-toast').addEventListener('focusin', pauseToast);
     $('#achievement-toast').addEventListener('focusout', event => { if (!$('#achievement-toast').contains(event.relatedTarget)) resumeToast(); });
     $('#copy-dismiss').addEventListener('click', () => { $('#copy-fallback').hidden = true; });
-    $('#save-stats').addEventListener('click', () => exportImage($('#save-stats'), () => CardPNG.downloadStatsPNG(Storage.getStats(), achievementInfo())));
+    $('#save-stats').addEventListener('click', () => exportImage($('#save-stats'), () => CardPNG.downloadStatsPNG(Storage.getStats(), achievementInfo()), 'stats'));
     $('#copy-report').addEventListener('click', () => copyText(Storage.buildTextReport(Storage.getStats()), $('#copy-report')));
     $$('.mode-tabs, .drawer-tabs').forEach(bindTabs);
     root.document.addEventListener('keydown', event => {
@@ -1320,6 +1594,8 @@
     });
 
     Storage.syncSlimCharge(Date.now());
+    root.document.body.dataset.gyroSupported = String(typeof root.DeviceOrientationEvent !== 'undefined');
+    renderIcons(root.document);
     theme = getTheme();
     setTheme(theme);
     renderHeader();
@@ -1371,6 +1647,7 @@
         motionPreference.removeEventListener('change', freezeSpriteFrame);
         root.removeEventListener('scroll', hideEffectTooltip, { capture: true });
         root.removeEventListener('resize', hideEffectTooltip);
+        root.removeEventListener('holo-gyro-change', syncGyroButtons);
         root.confetti.reset();
     }, { once: true });
     P.App = Object.freeze({ getCurrentCard: () => currentCard, getPackResult: () => packResult, getMode: () => activeMode });

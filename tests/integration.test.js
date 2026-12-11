@@ -8,13 +8,17 @@ const os = require('node:os');
 const vm = require('node:vm');
 const { webcrypto } = require('node:crypto');
 const projectRoot = path.resolve(__dirname, '..');
-const scripts = ['vendor/gsap.min.js', 'vendor/confetti.browser.min.js', 'js/prng.js', 'js/data.js', 'js/generator.js',
-    'js/pixel-sprite.js', 'js/card-png.js', 'js/packs.js', 'js/storage.js', 'js/audio.js', 'js/holo-fx.js', 'js/app.js'];
+const scripts = ['vendor/gsap.min.js', 'vendor/confetti.browser.min.js', 'js/prng.js', 'js/data.js', 'js/tuxemon-atlas.js',
+    'js/generator.js', 'js/pixel-sprite.js', 'js/card-png.js', 'js/packs.js', 'js/storage.js', 'js/audio.js', 'js/holo-fx.js', 'js/app.js'];
 const forbidden = new RegExp(String.fromCodePoint(0x5B9D, 0x53EF, 0x68A6) + '|' + String.fromCodePoint(0x7626, 0x5305) + '|' + String.fromCodePoint(0x80A5, 0x5305) + '|L' + 'v[.]?\\s*[0-9]+|[0-9]+\\s*' + String.fromCodePoint(0x7EA7) + '|' + String.fromCodePoint(0x7B49, 0x7EA7), 'i');
 const plain = value => JSON.parse(JSON.stringify(value));
 
 function loadCore() {
-    const context = vm.createContext({ console, TextEncoder, crypto: webcrypto, setTimeout, clearTimeout });
+    const context = vm.createContext({ console, TextEncoder, crypto: webcrypto, setTimeout, clearTimeout,
+        Event, addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
+        document: { hidden: false, addEventListener() {} },
+        matchMedia: () => ({ matches: false, addEventListener() {} }),
+        atob: value => Buffer.from(value, 'base64').toString('binary') });
     scripts.filter(file => file.startsWith('js/') && file !== 'js/app.js').forEach(file => {
         vm.runInContext(fs.readFileSync(path.join(projectRoot, file), 'utf8'), context, { filename: file });
     });
@@ -44,16 +48,104 @@ test('静态入口按契约加载经典本地脚本，全部运行源码无禁�
     const html = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
     const tags = Array.from(html.matchAll(/<script\b([^>]*)><\/script>/g));
     assert.deepEqual(tags.map(match => /src="([^"]+)"/.exec(match[1])[1]), scripts);
+    assert(scripts.indexOf('js/tuxemon-atlas.js') < scripts.indexOf('js/generator.js'), 'atlas loads before species generation');
+    assert(scripts.indexOf('js/tuxemon-atlas.js') < scripts.indexOf('js/pixel-sprite.js'), 'atlas loads before sprite renderer');
     tags.forEach(match => assert(/\bdefer\b/.test(match[1])));
     const sourceFiles = ['index.html', 'css/style.css', ...fs.readdirSync(path.join(projectRoot, 'js')).filter(file => file.endsWith('.js')).map(file => 'js/' + file)];
     for (const file of sourceFiles) {
         const source = fs.readFileSync(path.join(projectRoot, file), 'utf8');
-        assert(!forbidden.test(source), file + ': forbidden wording');
-        assert(!/https?:\/\//i.test(source), file + ': external URL');
+        const readableSource = source.replace(/"rle":"[^"]*"/g, '"rle":""');
+        let sourceWithoutSvgNamespace = readableSource.replace('http://www.w3.org/2000/svg', '');
+        if (file === 'js/app.js') {
+            assert.match(source, /root[.]location[.]protocol === 'http:' \|\| root[.]location[.]protocol === 'https:'/);
+            assert.equal((source.match(/https:\/\/cloud[.]umami[.]is\/script[.]js/g) || []).length, 1);
+            sourceWithoutSvgNamespace = sourceWithoutSvgNamespace.replace('https://cloud.umami.is/script.js', '');
+        }
+        assert(!forbidden.test(readableSource), file + ': forbidden wording');
+        assert(!/https?:\/\//i.test(sourceWithoutSvgNamespace), file + ': external URL');
         assert(!/type\s*=\s*["']module["']/i.test(source), file + ': module script');
         assert(!/\b(?:fetch|XMLHttpRequest)\s*\(/.test(source), file + ': runtime network dependency');
     }
     scripts.forEach(file => assert(fs.statSync(path.join(projectRoot, file)).size > 0));
+});
+
+test('Umami 仅在 http/https 注入一次，file 页面零分析脚本，事件名完整', () => {
+    const source = fs.readFileSync(path.join(projectRoot, 'js/app.js'), 'utf8');
+    const loader = source.slice(0, source.indexOf('    const P = root.PixelPoke;')) + '\n})(globalThis);';
+    for (const protocol of ['file:', 'http:', 'https:', 'about:']) {
+        const appended = [];
+        const document = { querySelector: () => appended[0], createElement: () => ({ dataset: {} }), head: { appendChild: node => appended.push(node) } };
+        const context = vm.createContext({ location: { protocol }, document });
+        vm.runInContext(loader, context);
+        vm.runInContext(loader, context);
+        const online = protocol === 'http:' || protocol === 'https:';
+        assert.equal(appended.length, online ? 1 : 0, protocol + ': online-only analytics');
+        if (online) {
+            assert.equal(appended[0].src, 'https://cloud.umami.is/script.js');
+            assert.equal(appended[0].dataset.websiteId, 'fd925e67-f824-446c-9373-5c223c97369e');
+            assert.equal(appended[0].defer, true);
+        }
+    }
+    assert.deepEqual(Array.from(source.matchAll(/trackEvent\('([^']+)'/g), match => match[1]).sort(), ['big_hit', 'card_export', 'pack_open', 'single_divine']);
+});
+
+test('HoloFX 导出触摸点击抑制和完整陀螺仪控制，无模糊光刃与宽泛过渡', () => {
+    const { HoloFX } = loadCore();
+    assert.equal(typeof HoloFX.consumeTiltClick, 'function');
+    assert.equal(HoloFX.consumeTiltClick({}), false);
+    ['start', 'stop', 'isEnabled'].forEach(name => assert.equal(typeof HoloFX.gyro[name], 'function'));
+    assert.equal(HoloFX.gyro.start(), false, 'unsupported sensors do not enable gyro');
+    HoloFX.gyro.stop();
+    assert.equal(HoloFX.gyro.isEnabled(), false);
+    assert(!/shadowBlur/.test(fs.readFileSync(path.join(projectRoot, 'js/holo-fx.js'), 'utf8')));
+    assert(!/transition\s*:\s*all\b/i.test(fs.readFileSync(path.join(projectRoot, 'css/style.css'), 'utf8')));
+});
+
+// 验收场景：白、蓝、金黄、炽橙、七彩；单蛋升档；双耀与神包封顶；生成与绘制共享物种身份。
+test('HoloFX 五档光色、单蛋升档与双耀神包七彩遵循同一契约', () => {
+    const { HoloFX } = loadCore();
+    const colors = {
+        C: ['#CBD5E1', '#E2E8F0', '#FFFFFF'], U: ['#7DD3FC', '#38BDF8', '#E0F2FE'],
+        R: ['#1D4ED8', '#3B82F6', '#93C5FD'], RR: ['#EAB308', '#FACC15', '#FDE047', '#FEF08A'],
+        SR: ['#C2410C', '#EA580C', '#F97316', '#FB923C', '#FFEDD5'],
+        UR: ['#EF4444', '#F97316', '#FACC15', '#22C55E', '#22D3EE', '#A855F7']
+    };
+    for (const rarity of Object.keys(colors)) {
+        assert.deepEqual(plain(HoloFX.getLight({ rarity })), { rarity, colors: colors[rarity] });
+    }
+    const bumped = { C: 'U', U: 'RR', R: 'RR', RR: 'SR', SR: 'SR', UR: 'UR' };
+    for (const flag of ['hasAltColor', 'hasShiny', 'isAltColor', 'isShiny']) {
+        for (const [rarity, target] of Object.entries(bumped)) {
+            assert.deepEqual(plain(HoloFX.getLight({ rarity, [flag]: true })), { rarity: target, colors: colors[target] }, flag + ': ' + rarity);
+        }
+    }
+    for (const flag of ['hasDualEgg', 'isDualEasterEgg', 'isGodPack']) {
+        for (const rarity of Object.keys(colors)) {
+            assert.deepEqual(plain(HoloFX.getLight({ highestRarity: rarity, [flag]: true })), { rarity: 'UR', colors: colors.UR }, flag + ': ' + rarity);
+        }
+    }
+    assert.deepEqual(plain(HoloFX.getLight({ rarity: 'C', highestRarity: 'RR' })), { rarity: 'RR', colors: colors.RR });
+});
+
+test('Generator 中文名与类别绑定的 spriteId 被 Sprite 原样绘制并经编号复现', () => {
+    const P = loadCore();
+    const atlas = new Map(P.TuxemonAtlas.map(sprite => [sprite.id, sprite]));
+    for (const seed of [0, 1, 42, 123456789, 0xFFFFFFFF, 2577274412, 3072840618, 620313164]) {
+        const card = P.Generator.generateFromSeed(seed);
+        const bundle = P.Sprite.generateSpriteBundle(card);
+        const sprite = atlas.get(card.spriteId);
+        assert(sprite, 'generated sprite exists: ' + seed);
+        assert.equal(bundle.spriteId, card.spriteId);
+        assert.equal(P.Generator.generateFromId(card.id).card.spriteId, card.spriteId);
+        assert.equal(card.creatureClass, P.Data.classifyCreature(sprite));
+        assert.equal(card.archetype, P.Data.creatureArchetype(sprite));
+        assert.equal(card.spriteShape, sprite.shape);
+        assert(sprite.types.includes(card.primaryType));
+        const creature = P.Data.CREATURE_CLASSES[card.creatureClass];
+        const tier = card.speciesTier === 'normal' ? card.evolutionStage === '基础·可进化' ? 'basic' : 'evolved' : card.speciesTier;
+        assert(creature.endings[tier].some(ending => card.name.endsWith(ending)), sprite.id + ': ' + card.name);
+        assert(card.category.includes(creature.category), sprite.id + ': ' + card.category);
+    }
 });
 
 test('12 种卡包联合生成，每张有效种子经编号完整复现且不改原卡', () => {
@@ -103,7 +195,7 @@ test('开包到像素立绘、真实双面 PNG、持久化、成就奖励与真�
         const card = result.cards[result.cards.length - 1];
         const reproduced = P.Generator.generateFromId(card.id).card;
         const sprite = P.Sprite.generateSpriteBundle(reproduced);
-        assert.deepEqual([sprite.width, sprite.height, sprite.frames.length, sprite.frameDuration], [40, 40, 2, 650]);
+        assert.deepEqual([sprite.width, sprite.height, sprite.frames.length, sprite.frameDuration], [64, 64, 2, 650]);
         assert.deepEqual([sprite.backdrop.width, sprite.backdrop.height], [192, 112]);
         assert.deepEqual([sprite.fullArtBackdrop.width, sprite.fullArtBackdrop.height], [206, 296]);
         assert.notDeepEqual(Array.from(sprite.frames[0].data), Array.from(sprite.frames[1].data));
@@ -134,6 +226,27 @@ test('开包到像素立绘、真实双面 PNG、持久化、成就奖励与真�
     assert(drawnTexts.some(text => text.includes('精灵')));
     assert(!forbidden.test(drawnTexts.join('\n')));
     assert(!forbidden.test(store.buildTextReport(finalStats)));
+});
+
+test('幻兽双耀 PNG 保留完整 8 字来源落款与物种位阶', () => {
+    const P = loadCore();
+    const sourceName = '星海梦境守护之者';
+    const card = P.Generator.generateFromSeed(620313164, { sourceName });
+    assert.equal(card.isDualEasterEgg, true);
+    assert.equal(card.speciesTier, 'mythical');
+    const factory = nativeCanvas();
+    const drawn = [];
+    const canvas = P.CardPNG.renderCompositeCanvas(card, null, { createCanvas(width, height) {
+        const result = factory(width, height);
+        const context = result.getContext('2d');
+        const fillText = context.fillText.bind(context);
+        context.fillText = (value, ...args) => { drawn.push(String(value)); return fillText(value, ...args); };
+        return result;
+    } });
+    validatePNG(canvas, 1824, 1296);
+    assert(drawn.includes('「' + sourceName + '」'));
+    assert(drawn.includes(card.id));
+    assert(drawn.includes('幻兽'));
 });
 
 test('UR 双面 PNG 的四行招式名称与威力在实际面板上保持至少 4.5:1 对比度', () => {
@@ -212,7 +325,7 @@ test('真实 file 页面顺序运行全部模块，开包、复现、收藏、PN
         });
         assert.equal(result.cards, 5);
         assert.equal(result.reproduced, true);
-        assert.deepEqual(result.art, [40, 40]);
+        assert.deepEqual(result.art, [64, 64]);
         assert.deepEqual(result.png.slice(0, 2), [1824, 1296]);
         assert(result.png[2] > 20000);
         assert.deepEqual(result.statsPNG.slice(0, 2), [1080, 720]);

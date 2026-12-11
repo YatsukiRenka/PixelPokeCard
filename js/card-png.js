@@ -21,19 +21,38 @@
         steel: ['钢', '#4D5E6B', '#FFFFFF'], fairy: ['妖精', '#E892B3', '#141B24']
     };
     const RARITY_ORDER = ['C', 'U', 'R', 'RR', 'SR', 'UR'];
+    const RARITY_BAR_COLORS = { C: '#94A3B8', U: '#38BDF8', R: '#2563EB', RR: '#FACC15', SR: '#F97316',
+        UR: ['#EF4444', '#F97316', '#FACC15', '#22C55E', '#22D3EE', '#A855F7'] };
+    const TIER_BADGES = {
+        pseudo: { background: '#233044', border: '#CBD5E1', ink: '#F1F5F9', core: '#FDE047',
+            pixels: ['0000011111100000', '0001111111111000', '0011111111111100', '0111111111111110',
+                '0111111111111110', '1111111221111111', '1111112222111111', '1111122222211111',
+                '1111122222211111', '1111112222111111', '1111111221111111', '0111111111111110',
+                '0111111111111110', '0011111111111100', '0001111111111000', '0000011111100000'] },
+        legendary: { background: '#5C111E', border: '#FACC15', ink: '#FEF08A', core: '#FACC15',
+            pixels: ['1000000110000001', '1100001221000011', '1110001221000111', '1111001221001111',
+                '0111101221011110', '0011112222111100', '0001112222111000', '0000112222110000',
+                '0000012222100000', '0000001221000000', '0000011221100000', '0000111221110000',
+                '0001111221111000', '0011101221011100', '0111001221001110', '0000001111000000'] },
+        mythical: { background: '#3B125E', border: '#E879F9', ink: '#FAE8FF', core: '#7DD3FC',
+            pixels: ['0000000110000000', '0000001221000000', '0000001221000000', '0000001221000000',
+                '0000011221100000', '0000111221110000', '0111112222111110', '1122222222222211',
+                '1122222222222211', '0111112222111110', '0000111221110000', '0000011221100000',
+                '0000001221000000', '0000001221000000', '0000001221000000', '0000000110000000'] }
+    };
     const FRAMES = {
-        C: { outer: '#1E293B', frame: '#475569', inner: '#94A3B8', paper: '#F8FAFC', texture: '#EEF2F6',
-            panel: '#FFFFFF', border: '#CBD5E1', ink: '#141B24', muted: '#475569', badge: '#475569', badgeBorder: '#1E293B', badgeInk: '#FFFFFF' },
-        U: { outer: '#17313E', frame: '#2F5668', inner: '#6E97AA', paper: '#EFF5F8', texture: '#E3EDF2',
-            panel: '#FFFFFF', border: '#8DAEC0', ink: '#141B24', muted: '#3F5566', badge: '#2B5366', badgeBorder: '#17313E', badgeInk: '#FFFFFF' },
+        C: { outer: '#94A3B8', frame: '#CBD5E1', inner: '#E2E8F0', paper: '#F8FAFC', texture: '#EEF2F6',
+            panel: '#FFFFFF', border: '#CBD5E1', ink: '#141B24', muted: '#475569', badge: '#94A3B8', badgeBorder: '#CBD5E1', badgeInk: '#121A2D' },
+        U: { outer: '#38BDF8', frame: '#7DD3FC', inner: '#E0F2FE', paper: '#EFF5F8', texture: '#E3EDF2',
+            panel: '#FFFFFF', border: '#8DAEC0', ink: '#141B24', muted: '#3F5566', badge: '#38BDF8', badgeBorder: '#7DD3FC', badgeInk: '#121A2D' },
         R: { outer: '#1E3A8A', frame: '#2563EB', inner: '#DBEAFE', paper: '#EDF4FF', texture: '#E1E8F2',
-            panel: 'rgba(255,255,255,0.94)', border: '#64748B', ink: '#141B24', muted: '#475569', badge: '#1D4ED8', badgeBorder: '#1E3A8A', badgeInk: '#FFFFFF' },
-        RR: { outer: '#0B1120', frame: '#CA8A04', inner: '#FDE047', paper: '#121A2D', texture: '#1B2640',
-            panel: '#1B2640', border: '#CA8A04', ink: '#F8FAFC', muted: '#CBD5E1', badge: '#CA8A04', badgeBorder: '#FDE047', badgeInk: '#121A2D', dark: true },
-        SR: { outer: '#0B101C', frame: '#1A1205', inner: '#FACC15', paper: '#0B101C', texture: '#21294A',
-            panel: 'rgba(10, 15, 28, 0.86)', border: 'rgba(250, 204, 21, 0.52)', ink: '#F8FAFC', muted: '#CBD5E1', badge: '#1A1205', badgeBorder: '#FACC15', badgeInk: '#FEF08A', dark: true },
+            panel: 'rgba(255,255,255,0.94)', border: '#64748B', ink: '#141B24', muted: '#475569', badge: '#2563EB', badgeBorder: '#1E3A8A', badgeInk: '#FFFFFF' },
+        RR: { outer: '#EAB308', frame: '#FACC15', inner: '#FEF08A', paper: '#121A2D', texture: '#1B2640',
+            panel: '#1B2640', border: '#EAB308', ink: '#F8FAFC', muted: '#CBD5E1', badge: '#FACC15', badgeBorder: '#EAB308', badgeInk: '#422006', dark: true },
+        SR: { outer: '#EA580C', frame: '#F97316', inner: '#FB923C', paper: '#0B101C', texture: '#21294A',
+            panel: 'rgba(10, 15, 28, 0.86)', border: '#F97316', ink: '#F8FAFC', muted: '#CBD5E1', badge: '#F97316', badgeBorder: '#EA580C', badgeInk: '#431407', dark: true },
         UR: { outer: '#714604', frame: '#CA8A04', inner: '#FDE047', paper: '#F2CE5B', texture: '#E5BC3E',
-            panel: 'rgba(255,250,232,0.95)', border: '#B47B08', ink: '#271804', muted: '#6B4509', badge: '#3B2506', badgeBorder: '#FACC15', badgeInk: '#FEF08A' }
+            panel: 'rgba(255,250,232,0.95)', border: '#B47B08', ink: '#271804', muted: '#6B4509', badge: '#18181B', badgeBorder: '#A855F7', badgeInk: '#FFFFFF' }
     };
     const STAT_LABELS = { hp: 'HP', atk: '攻击', def: '防御', spa: '特攻', spd: '特防', spe: '速度' };
     const PACK_NAMES = {
@@ -137,7 +156,8 @@
     function drawFrame(ctx, card, bundle, x, y) {
         const style = FRAMES[card.rarity];
         if (card.rarity === 'SR') {
-            stepRect(ctx, x, y, CARD_WIDTH, CARD_HEIGHT, style.frame, 8);
+            stepRect(ctx, x, y, CARD_WIDTH, CARD_HEIGHT, style.outer, 8);
+            stepRect(ctx, x + 4, y + 4, CARD_WIDTH - 8, CARD_HEIGHT - 8, style.frame, 8);
             spriteAPI().drawBufferToContext(ctx, bundle.fullArtBackdrop, x + 8, y + 8, 4);
         } else {
             stepRect(ctx, x, y, CARD_WIDTH, CARD_HEIGHT, style.outer, 8);
@@ -170,12 +190,12 @@
                 for (let row = 24; row < 1176; row += 16) {
                     for (let column = 24; column < 816; column += 16) rect(ctx, x + column, y + row, 8, 8, style.texture);
                 }
-                stepRect(ctx, x + 12, y + 12, 816, 1176, '#CA8A04', 8);
+                stepRect(ctx, x + 12, y + 12, 816, 1176, '#EAB308', 8);
                 stepRect(ctx, x + 20, y + 20, 800, 1160, '#121A2D', 8);
-                rect(ctx, x + 12, y + 12, 816, 4, '#FDE047');
-                rect(ctx, x + 12, y + 1184, 816, 4, '#CA8A04');
-                rect(ctx, x + 12, y + 12, 4, 1176, '#FDE047');
-                rect(ctx, x + 824, y + 12, 4, 1176, '#CA8A04');
+                rect(ctx, x + 12, y + 12, 816, 4, '#FACC15');
+                rect(ctx, x + 12, y + 1184, 816, 4, '#EAB308');
+                rect(ctx, x + 12, y + 12, 4, 1176, '#FACC15');
+                rect(ctx, x + 824, y + 12, 4, 1176, '#EAB308');
             }
             if (card.rarity === 'UR') {
                 rect(ctx, x + 4, y + 8, 4, 1184, '#714604');
@@ -187,9 +207,11 @@
                 rect(ctx, x + 16, y + 1184, 816, 8, '#CA8A04');
                 rect(ctx, x + 824, y + 16, 8, 1176, '#CA8A04');
                 drawCrownCrest(ctx, x + 392, y + 4);
-                ['#EF4444', '#F97316', '#FACC15', '#22C55E', '#38BDF8', '#2563EB', '#A855F7'].forEach((color, index) => {
-                    rect(ctx, x + 284 + index * 40, y + 20, 24, 4, color);
-                    rect(ctx, x + 284 + index * 40, y + 1176, 24, 4, color);
+                RARITY_BAR_COLORS.UR.forEach((color, index) => {
+                    rect(ctx, x + 300 + index * 40, y + 20, 24, 4, color);
+                    rect(ctx, x + 300 + index * 40, y + 1176, 24, 4, color);
+                    rect(ctx, x + 4 + index * 136, y + 4, 136, 4, color);
+                    rect(ctx, x + 4 + index * 136, y + 1192, 136, 4, color);
                 });
             }
             if (card.rarity !== 'C') {
@@ -220,13 +242,14 @@
     function drawCrownCrest(ctx, x, y) {
         rect(ctx, x, y + 16, 56, 16, '#714604');
         rect(ctx, x + 4, y + 20, 48, 8, '#CA8A04');
-        rect(ctx, x + 4, y + 8, 8, 16, '#FDE047');
-        rect(ctx, x + 24, y, 8, 24, '#FFF7C2');
-        rect(ctx, x + 44, y + 8, 8, 16, '#FDE047');
-        rect(ctx, x + 12, y + 12, 12, 8, '#FACC15');
-        rect(ctx, x + 32, y + 12, 12, 8, '#FACC15');
+        rect(ctx, x + 4, y + 8, 8, 16, '#EF4444');
+        rect(ctx, x + 24, y, 8, 24, '#FACC15');
+        rect(ctx, x + 44, y + 8, 8, 16, '#22D3EE');
+        rect(ctx, x + 12, y + 12, 12, 8, '#F97316');
+        rect(ctx, x + 32, y + 12, 12, 8, '#22C55E');
         rect(ctx, x + 8, y + 24, 40, 4, '#E5BC3E');
-        [[-16, 4, '#EF4444'], [-8, 0, '#F97316'], [60, 0, '#22C55E'], [68, 4, '#38BDF8']].forEach(star => {
+        rect(ctx, x + 24, y + 24, 8, 4, '#A855F7');
+        [[-16, 4, '#EF4444'], [-8, 0, '#F97316'], [60, 0, '#22C55E'], [68, 4, '#22D3EE']].forEach(star => {
             rect(ctx, x + star[0], y + star[1], 4, 4, star[2]);
             rect(ctx, x + star[0] + 4, y + star[1] - 4, 4, 4, '#FEF08A');
         });
@@ -242,6 +265,7 @@
             badge(ctx, card.evolutionStage, x + inset, y + 8, 260, 36, style.panel, style.border, style.ink, 21);
             text(ctx, card.gender, x + width - 16 - inset, y + 22, 96, 24, style.ink, { align: 'right' });
         }
+        if (card.speciesTierLabel) drawTierBadge(ctx, card, x + inset + (back ? 280 : 272), y + 8);
         const types = [card.primaryType];
         if (card.secondaryType) types.push(card.secondaryType);
         const typeWidth = 120;
@@ -250,11 +274,41 @@
         types.forEach((type, index) => typeBadge(ctx, type, typeStart + index * 128, y + 52, typeWidth, 44));
     }
 
+    function drawTierBadge(ctx, card, x, y) {
+        const style = TIER_BADGES[card.speciesTier];
+        badge(ctx, '', x, y, 156, 36, style.background, style.border, style.ink);
+        if (card.speciesTier === 'pseudo') {
+            rect(ctx, x + 4, y + 2, 148, 2, '#F8FAFC');
+            rect(ctx, x + 2, y + 4, 2, 28, '#F8FAFC');
+        } else {
+            const shadow = card.speciesTier === 'legendary' ? '#B45309' : '#38BDF8';
+            rect(ctx, x + 4, y + 34, 148, 2, shadow);
+            rect(ctx, x + 154, y + 4, 2, 28, shadow);
+        }
+        style.pixels.forEach((row, py) => {
+            Array.from(row).forEach((pixel, px) => {
+                if (pixel !== '0') rect(ctx, x + 8 + px * 2, y + 2 + py * 2, 2, 2, pixel === '2' ? style.core : style.border);
+            });
+        });
+        text(ctx, card.speciesTierLabel, x + 96, y + 18, 104, 22, style.ink, { align: 'center', weight: 700 });
+    }
+
+    function eggBadge(ctx, label, diamond, x, y, background, border, ink, size = 22) {
+        badge(ctx, '', x, y, 128, 40, background, border, ink, size);
+        const pixels = diamond
+            ? ['00011000', '00111100', '01111110', '11111111', '11111111', '01111110', '00111100', '00011000']
+            : ['00011000', '00011000', '01111110', '11111111', '00111100', '01111110', '01100110', '01000010'];
+        pixels.forEach((row, py) => Array.from(row).forEach((value, px) => {
+            if (value === '1') rect(ctx, x + 16 + px * 2, y + 12 + py * 2, 2, 2, ink);
+        }));
+        text(ctx, label, x + 80, y + 20, 80, size, ink, { align: 'center', weight: 700 });
+    }
+
     function drawEggs(ctx, card, x, y) {
         if (card.isDualEasterEgg) {
             const rr = card.rarity === 'RR';
             const accent = rr ? '#FDE047' : '#38BDF8';
-            badge(ctx, '★ 双耀', x, y, 128, 40, rr ? '#121A2D' : '#18181B', accent, '#FEF08A', 21);
+            eggBadge(ctx, '双耀', false, x, y, rr ? '#121A2D' : '#18181B', accent, '#FEF08A', 21);
             if (rr) {
                 rect(ctx, x + 42, y, 40, 2, '#CA8A04');
                 rect(ctx, x + 82, y, 38, 2, '#FDE047');
@@ -266,32 +320,43 @@
                 badge(ctx, '异色', x + 136, y, 72, 40, '#701A75', '#F0ABFC', '#FFFFFF', 18);
                 badge(ctx, '闪光', x + 216, y, 72, 40, '#0369A1', '#7DD3FC', '#FFFFFF', 18);
             }
-        } else if (card.isAltColor && card.rarity === 'RR') badge(ctx, '◆ 异色', x, y, 128, 40, '#121A2D', '#CA8A04', '#FEF08A', 22);
-        else if (card.isShiny && card.rarity === 'RR') badge(ctx, '✦ 闪光', x, y, 128, 40, '#121A2D', '#FDE047', '#FEF08A', 22);
-        else if (card.isAltColor) badge(ctx, '◆ 异色', x, y, 128, 40, '#701A75', '#F0ABFC', '#FFFFFF', 22);
-        else if (card.isShiny) badge(ctx, '✦ 闪光', x, y, 128, 40, '#0369A1', '#7DD3FC', '#FFFFFF', 22);
+        } else if (card.isAltColor && card.rarity === 'RR') eggBadge(ctx, '异色', true, x, y, '#121A2D', '#CA8A04', '#FEF08A');
+        else if (card.isShiny && card.rarity === 'RR') eggBadge(ctx, '闪光', false, x, y, '#121A2D', '#FDE047', '#FEF08A');
+        else if (card.isAltColor) eggBadge(ctx, '异色', true, x, y, '#701A75', '#F0ABFC', '#FFFFFF');
+        else if (card.isShiny) eggBadge(ctx, '闪光', false, x, y, '#0369A1', '#7DD3FC', '#FFFFFF');
     }
 
     function drawArt(ctx, card, bundle, x, y, style) {
         const Sprite = spriteAPI();
+        const scale = card.rarity === 'SR'
+            ? Math.floor(Math.min(776 / bundle.width, 456 / bundle.height))
+            : bundle.width === 64 ? card.rarity === 'RR' ? 8 : 5 : 8;
+        const spriteWidth = bundle.width * scale;
+        const spriteHeight = bundle.height * scale;
         if (card.rarity === 'SR') {
-            Sprite.drawBufferToContext(ctx, bundle.frames[0], x + 188, y + 44, 10);
+            Sprite.drawBufferToContext(ctx, bundle.frames[0], x + Math.floor((776 - spriteWidth) / 2),
+                y + Math.floor((456 - spriteHeight) / 2), scale);
             [[x + 4, y + 4, 1, 1], [x + 772, y + 4, -1, 1],
-                [x + 4, y + 452, 1, -1], [x + 772, y + 452, -1, -1]].forEach(point => corner(ctx, ...point, '#FACC15', 16));
+                [x + 4, y + 452, 1, -1], [x + 772, y + 452, -1, -1]].forEach(point => corner(ctx, ...point, '#FB923C', 16));
         } else {
-            const border = card.rarity === 'RR' ? '#CA8A04' : card.rarity === 'U' ? '#6E97AA' : style.border;
+            const border = card.rarity === 'RR' ? '#EAB308' : card.rarity === 'U' ? '#38BDF8' : style.border;
             stepRect(ctx, x, y, 776, 456, border, 8);
             rect(ctx, x + 4, y + 4, 768, 448, card.rarity === 'RR' ? '#121A2D' : style.paper);
             Sprite.drawBufferToContext(ctx, bundle.backdrop, x + 4, y + 4, 4);
             if (card.rarity === 'RR') {
-                stepRect(ctx, x + 8, y + 8, 760, 440, '#CA8A04', 4);
-                rect(ctx, x + 8, y + 8, 760, 4, '#FDE047');
-                rect(ctx, x + 8, y + 436, 760, 4, '#CA8A04');
-                rect(ctx, x + 8, y + 8, 4, 440, '#FDE047');
-                rect(ctx, x + 764, y + 8, 4, 440, '#CA8A04');
-                Sprite.drawBufferToContext(ctx, bundle.frames[0], x + 228, y - 32, 8);
+                stepRect(ctx, x + 8, y + 8, 760, 440, '#EAB308', 4);
+                rect(ctx, x + 8, y + 8, 760, 4, '#FACC15');
+                rect(ctx, x + 8, y + 436, 760, 4, '#EAB308');
+                rect(ctx, x + 8, y + 8, 4, 440, '#FACC15');
+                rect(ctx, x + 764, y + 8, 4, 440, '#EAB308');
+                const frame = bundle.frames[0];
+                const firstOpaque = frame.data.findIndex((value, index) => index % 4 === 3 && value > 0);
+                if (firstOpaque < 0) throw new Error('RR card sprite has no visible pixels');
+                const firstOpaqueY = Math.floor(firstOpaque / 4 / frame.width);
+                Sprite.drawBufferToContext(ctx, frame, x + Math.floor((776 - spriteWidth) / 2), y - firstOpaqueY * scale - 1, scale);
             } else {
-                Sprite.drawBufferToContext(ctx, bundle.frames[0], x + 228, y + 68, 8);
+                Sprite.drawBufferToContext(ctx, bundle.frames[0], x + Math.floor((776 - spriteWidth) / 2),
+                    y + Math.floor((456 - spriteHeight) / 2), scale);
             }
         }
         if (card.isAltColor && card.rarity !== 'RR') {
@@ -327,7 +392,7 @@
         drawHeader(ctx, card, x + inset, y + 16, width, style, false);
         drawArt(ctx, card, bundle, x, y + 128, style);
         const infoStyle = card.rarity === 'UR' ? { panel: '#3B2506', border: '#B47B08', ink: '#FEF08A' } : style;
-        const hud = fullArt ? { panel: 'rgba(10, 15, 28, 0.86)', border: '#FACC15', ink: '#F8FAFC', muted: '#FDE68A', dark: true } : infoStyle;
+        const hud = fullArt ? { panel: 'rgba(10, 15, 28, 0.86)', border: '#F97316', ink: '#F8FAFC', muted: '#FFEDD5', dark: true } : infoStyle;
         const moveStyle = fullArt ? hud : style;
         panel(ctx, x + inset, y + 640, width, 48, hud);
         const info = card.category + ' · ' + card.heightM + 'm · ' + card.weightKg + 'kg · ' + card.pokedexColor;
@@ -344,12 +409,27 @@
             text(ctx, move.power === null ? '—' : move.power, x + width - 24 + inset, rowY + 36, 100, 28, moveStyle.ink, { mono: true, align: 'right' });
         });
         if (card.rarity === 'SR' || card.rarity === 'UR') panel(ctx, x + inset, y + 1032, width, 64, fullArt
-            ? { panel: 'rgba(10, 15, 28, 0.86)', border: '#FACC15' } : style);
+            ? { panel: 'rgba(10, 15, 28, 0.86)', border: '#F97316' } : style);
         const eggWidth = card.isDualEasterEgg ? 288 : card.isAltColor || card.isShiny ? 128 : 0;
         const eggX = x + width - 104 - eggWidth + inset;
-        text(ctx, card.id, x + 4 + inset, y + 1064, Math.max(0, eggX - x - inset - 20), 24, style.muted, { mono: true, minSize: 18 });
+        text(ctx, card.id, x + 4 + inset, y + 1064, Math.max(0, eggX - x - inset - 20), 18, style.muted, { mono: true, minSize: 18 });
+        if (card.sourceName && card.sourceName.trim()) {
+            const stampLeft = Math.ceil((x + 4 + inset + ctx.measureText(card.id).width + 16) / 4) * 4;
+            const stampWidth = eggX - 16 - stampLeft;
+            const characters = Array.from(card.sourceName);
+            ctx.font = '600 16px ' + FONT;
+            const clipped = ctx.measureText('「' + card.sourceName + '」').width > stampWidth;
+            const suffix = clipped ? '…」' : '」';
+            while (characters.length && ctx.measureText('「' + characters.join('') + suffix).width > stampWidth) characters.pop();
+            const stamp = '「' + characters.join('') + suffix;
+            text(ctx, stamp, stampLeft + stampWidth / 2, y + 1064, stampWidth, 20, style.muted, { align: 'center', minSize: 16 });
+        }
         drawEggs(ctx, card, eggX, y + 1044);
         badge(ctx, card.rarity, x + 688 - inset, y + 1044, 72, 40, style.badge, style.badgeBorder, style.badgeInk, 25);
+        if (card.rarity === 'UR') RARITY_BAR_COLORS.UR.forEach((color, index) => {
+            rect(ctx, x + 688 - inset + index * 12, y + 1044, 12, 2, color);
+            rect(ctx, x + 688 - inset + index * 12, y + 1082, 12, 2, color);
+        });
     }
 
     function barColor(value, rarity) {
@@ -357,7 +437,7 @@
         if (value < 80) return '#D97706';
         if (value < 110) return '#16A34A';
         if (value < 140) return '#0284C7';
-        return rarity === 'RR' ? '#CA8A04' : '#7C3AED';
+        return rarity === 'RR' ? '#EAB308' : '#7C3AED';
     }
 
     function segmentedBar(ctx, x, y, width, height, fraction, fill, track) {
@@ -435,8 +515,12 @@
         text(ctx, '特性', x + inset + 16, y + 160, width - 32, 22, style.muted);
         const abilities = card.abilities.secondary ? card.abilities.primary + ' · ' + card.abilities.secondary : card.abilities.primary;
         text(ctx, abilities, x + inset + 16, y + 204, width - 32, 26, style.ink, { minSize: 18 });
-        badge(ctx, '梦特', x + inset + 16, y + 236, 80, 36, style.badge, style.badgeBorder, style.badgeInk, 22);
-        text(ctx, card.abilities.hidden, x + inset + 112, y + 254, width - 128, 25, style.ink);
+        if (card.abilities.hidden === null) {
+            text(ctx, '隐藏特性：无', x + inset + 16, y + 254, width - 32, 23, style.muted);
+        } else {
+            badge(ctx, '梦特', x + inset + 16, y + 236, 80, 36, style.badge, style.badgeBorder, style.badgeInk, 22);
+            text(ctx, card.abilities.hidden, x + inset + 112, y + 254, width - 128, 25, style.ink);
+        }
         drawStatsTable(ctx, card, x + inset, y + 304, width, style);
         drawMatchups(ctx, card, x + inset, y + 728, width, style);
     }
@@ -474,7 +558,8 @@
             const percentage = stats.totalCards ? (count / stats.totalCards * 100).toFixed(1) + '%' : '0.0%';
             const height = Math.round(count / maximum * 92 / 4) * 4;
             rect(ctx, center - 28, y + 52, 56, 96, '#EEF2F6');
-            rect(ctx, center - 28, y + 148 - height, 56, height, FRAMES[rarity].badge);
+            const colors = rarity === 'UR' ? RARITY_BAR_COLORS.UR : [RARITY_BAR_COLORS[rarity]];
+            colors.forEach((color, segment) => rect(ctx, center - 28 + segment * 56 / colors.length, y + 148 - height, 56 / colors.length, height, color));
             for (let stripeY = y + 148 - height; stripeY < y + 148; stripeY += 8) rect(ctx, center - 28, stripeY, 56, 2, 'rgba(255,255,255,0.2)');
             text(ctx, percentage, center, y + 42, 96, 16, style.muted, { align: 'center', mono: true });
             text(ctx, rarity, center, y + 166, 96, 20, style.ink, { align: 'center', mono: true, weight: 700 });
@@ -539,6 +624,8 @@
         const progress = achievementInfo.totalAchievements ? achievementInfo.unlockedCount / achievementInfo.totalAchievements : 0;
         segmentedBar(ctx, 48, 628, 984, 20, progress, '#1D4ED8', '#DCE3EE');
         text(ctx, '已解锁 ' + (progress * 100).toFixed(1) + '%', 48, 668, 984, 16, '#475569');
+        text(ctx, '准传说 ' + stats.pseudoCount + ' / 传说 ' + stats.legendaryCount + ' / 幻兽 ' + stats.mythicalCount,
+            1032, 668, 760, 18, '#475569', { align: 'right' });
         text(ctx, 'PixelMon Card', 540, 704, 1016, 13, '#475569', { align: 'center', mono: true });
         return canvas;
     }

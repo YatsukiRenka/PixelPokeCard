@@ -41,7 +41,7 @@ function makeCard(seed = 1, overrides = {}) {
     const digits = seed.toString(16).toUpperCase().padStart(8, '0');
     return Object.assign({
         id: 'NO.' + digits.slice(0, 4) + '-' + digits.slice(4), seed: seed, sourceName: null,
-        name: '星叶', category: '星叶精灵', rarity: 'C',
+        name: '星叶', category: '青林精灵', rarity: 'C', speciesTier: 'normal', speciesTierLabel: null,
         primaryType: 'grass', secondaryType: null,
         isAltColor: false, isShiny: false, isDualEasterEgg: false,
         bst: 400, archetype: 'orb',
@@ -94,7 +94,8 @@ test('Storage 默认状态：静音、10 个标准补充包、零统计与完整
     assert.equal(store.isMuted(), true);
     assert.equal(state.charge.slimCount, 10);
     assert.ok(state.charge.lastChargeAt >= before && state.charge.lastChargeAt <= Date.now());
-    for (const key of ['totalCards', 'totalPacks', 'altColorCount', 'shinyCount', 'dualEasterEggCount', 'godPackCount', 'fatMilestoneProgress']) {
+    for (const key of ['totalCards', 'totalPacks', 'altColorCount', 'shinyCount', 'dualEasterEggCount', 'godPackCount',
+        'pseudoCount', 'legendaryCount', 'mythicalCount', 'fatMilestoneProgress']) {
         assert.equal(state[key], 0, key);
     }
     assert.deepEqual(state.rarityCounts, { C: 0, U: 0, R: 0, RR: 0, SR: 0, UR: 0 });
@@ -116,7 +117,7 @@ test('Storage 默认状态：静音、10 个标准补充包、零统计与完整
 
 test('Collection 添加、切换、移除及精确快照；输入与返回值彼此隔离', function () {
     const store = Storage.createStore(new MemoryBackend());
-    const card = makeCard(1, { sourceName: '小星' });
+    const card = makeCard(1, { sourceName: '小星', speciesTier: 'pseudo', speciesTierLabel: '准传说' });
     assert.deepEqual(store.toggleCollect(card), { collected: true, count: 1, evictedId: null });
     const entry = store.getCollection()[0];
     assert.deepEqual(Object.keys(entry).sort(), ['id', 'seed', 'sourceName', 'savedAt', 'snapshot'].sort());
@@ -124,7 +125,7 @@ test('Collection 添加、切换、移除及精确快照；输入与返回值彼
     assert.equal(entry.seed, card.seed);
     assert.equal(entry.sourceName, '小星');
     assert.ok(Number.isFinite(entry.savedAt));
-    const keys = ['name', 'category', 'rarity', 'primaryType', 'secondaryType', 'isAltColor',
+    const keys = ['name', 'category', 'rarity', 'speciesTier', 'speciesTierLabel', 'primaryType', 'secondaryType', 'isAltColor',
         'isShiny', 'isDualEasterEgg', 'bst', 'archetype', 'palette'];
     assert.deepEqual(Object.keys(entry.snapshot).sort(), keys.sort());
     for (const key of keys) assert.deepEqual(entry.snapshot[key], card[key]);
@@ -171,6 +172,64 @@ test('持久化使用两个规定键；后端只探测一次，重新创建可�
     assert.deepEqual(restored.getCollection(), store.getCollection());
     assert.equal(restored.isPersistent(), true);
     assert.equal(restored.isMuted(), false);
+});
+
+test('旧统计与收藏缺少位阶字段时保留已有数据并安全升级，写回后可恢复', function () {
+    const backend = new MemoryBackend();
+    const prior = Storage.createStore(backend);
+    prior.recordSingleCard(makeCard(1), 'name');
+    prior.toggleCollect(makeCard(1));
+    const oldState = JSON.parse(backend.values.get(STATE_KEY));
+    for (const key of ['pseudoCount', 'legendaryCount', 'mythicalCount']) delete oldState[key];
+    const oldCollection = JSON.parse(backend.values.get(COLLECTION_KEY));
+    delete oldCollection[0].snapshot.speciesTier;
+    delete oldCollection[0].snapshot.speciesTierLabel;
+    backend.values.set(STATE_KEY, JSON.stringify(oldState));
+    backend.values.set(COLLECTION_KEY, JSON.stringify(oldCollection));
+    const store = Storage.createStore(backend);
+    assert.equal(store.isPersistent(), true);
+    assert.equal(store.getLastError(), null);
+    assert.equal(store.getStats().totalCards, 1);
+    for (const key of ['pseudoCount', 'legendaryCount', 'mythicalCount']) assert.equal(store.getStats()[key], 0);
+    assert.equal(store.getCollection()[0].snapshot.speciesTier, 'normal');
+    assert.equal(store.getCollection()[0].snapshot.speciesTierLabel, null);
+    store.recordSingleCard(makeCard(1), 'name');
+    assert.equal(store.getStats().totalCards, 1, '连续姓名去重在升级后仍有效');
+    store.recordSingleCard(makeCard(2, { speciesTier: 'mythical', speciesTierLabel: '幻兽' }), 'random');
+    store.toggleCollect(makeCard(3, { speciesTier: 'legendary', speciesTierLabel: '传说' }));
+    const restored = Storage.createStore(backend);
+    assert.deepEqual(restored.getStats(), store.getStats());
+    assert.deepEqual(restored.getCollection(), store.getCollection());
+    assert.equal(restored.getStats().mythicalCount, 1);
+});
+
+test('存档位阶计数与收藏标签严格校验，损坏时保留原 JSON', function () {
+    const valid = Storage.createStore(null).getState();
+    for (const key of ['pseudoCount', 'legendaryCount', 'mythicalCount']) {
+        for (const value of [-1, null, '1', 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+            const backend = new MemoryBackend();
+            const raw = JSON.stringify(Object.assign({}, valid, { [key]: value }));
+            backend.values.set(STATE_KEY, raw);
+            const store = Storage.createStore(backend);
+            assert.equal(store.isPersistent(), false);
+            assert.ok(store.getLastError().includes(STATE_KEY));
+            assert.equal(backend.values.get(STATE_KEY), raw);
+        }
+    }
+    for (const tierFields of [{ speciesTier: 'unknown', speciesTierLabel: null }, { speciesTier: 'pseudo', speciesTierLabel: '传说' },
+        { speciesTier: 'mythical', speciesTierLabel: undefined }, { speciesTier: undefined, speciesTierLabel: '幻兽' }]) {
+        const backend = new MemoryBackend();
+        const store = Storage.createStore(backend);
+        store.toggleCollect(makeCard());
+        const entries = JSON.parse(backend.values.get(COLLECTION_KEY));
+        Object.assign(entries[0].snapshot, tierFields);
+        const raw = JSON.stringify(entries);
+        backend.values.set(COLLECTION_KEY, raw);
+        const restored = Storage.createStore(backend);
+        assert.equal(restored.isPersistent(), false);
+        assert.ok(restored.getLastError().includes(COLLECTION_KEY));
+        assert.equal(backend.values.get(COLLECTION_KEY), raw);
+    }
 });
 
 test('深浅主题严格校验，并跨存储重建持久化；旧状态默认深色', function () {
@@ -240,6 +299,35 @@ test('recordPackOpen 更新所有计数、18 属性、最高记录、包类型�
     assert.equal(store.getStats().totalCards, 30);
     assert.equal(store.getStats().discoveredTypes.length, 18);
     assert.equal(store.getStats().godPackCount, 1);
+});
+
+test('位阶计数共享开包与单卡路径，查询收藏不计数且连续姓名不重复', function () {
+    const backend = new MemoryBackend();
+    const store = Storage.createStore(backend);
+    const pseudo = makeCard(1, { rarity: 'R', speciesTier: 'pseudo', speciesTierLabel: '准传说' });
+    const legendary = makeCard(2, { rarity: 'UR', speciesTier: 'legendary', speciesTierLabel: '传说' });
+    const mythical = makeCard(3, { rarity: 'SR', speciesTier: 'mythical', speciesTierLabel: '幻兽' });
+    store.recordPackOpen(pack([pseudo, legendary, mythical, pseudo, makeCard(4)]));
+    let stats = store.getStats();
+    assert.deepEqual([stats.pseudoCount, stats.legendaryCount, stats.mythicalCount], [2, 1, 1]);
+    const before = store.getStats();
+    for (const card of [pseudo, legendary, mythical]) {
+        for (const mode of ['url', 'id-lookup', 'collection']) store.recordSingleCard(card, mode);
+        store.toggleCollect(card);
+    }
+    assert.deepEqual(Object.assign({}, store.getStats(), { collectionCount: 0 }), before);
+    store.recordSingleCard(mythical, 'name');
+    store.recordSingleCard(mythical, 'name');
+    store.recordSingleCard(legendary, 'random');
+    store.recordSingleCard(pseudo, 'random');
+    const restored = Storage.createStore(backend);
+    stats = restored.getStats();
+    assert.deepEqual([stats.pseudoCount, stats.legendaryCount, stats.mythicalCount], [3, 2, 2]);
+    assert.equal(stats.totalCards, 8);
+    assert.equal(stats.totalPacks, 1);
+    restored.resetAll();
+    stats = restored.getStats();
+    assert.deepEqual([stats.pseudoCount, stats.legendaryCount, stats.mythicalCount], [0, 0, 0]);
 });
 
 test('最高单项能力遍历全部六项，同值保留先前记录', function () {
@@ -574,6 +662,7 @@ test('buildTextReport 生成完整简洁中文战报，空状态与出货率均�
     assert.match(empty, /像素精灵卡牌/);
     assert.ok(empty.includes('RR+ 出货率 0.0%'));
     assert.ok(empty.includes('成就 0/15'));
+    assert.ok(empty.includes('准传说 0 / 传说 0 / 幻兽 0'));
     assert.doesNotMatch(empty, /NaN|undefined|Infinity/);
     store.recordPackOpen(pack([makeCard(1, { rarity: 'UR' }), makeCard(2), makeCard(3), makeCard(4), makeCard(5)]));
     const report = Storage.buildTextReport(store.getStats(), 3, 2, 15);
@@ -581,9 +670,11 @@ test('buildTextReport 生成完整简洁中文战报，空状态与出货率均�
         assert.ok(report.includes(text), text);
     }
     const namedStats = store.getStats();
+    Object.assign(namedStats, { pseudoCount: 4, legendaryCount: 2, mythicalCount: 1 });
     namedStats.packsByType.fat = 1;
     namedStats.packsByType.legend_gold_fat = 1;
     const namedReport = Storage.buildTextReport(namedStats);
+    assert.ok(namedReport.includes('准传说 4 / 传说 2 / 幻兽 1'));
     for (const packName of ['标准补充包 1', '豪华补充包 1', '传说金耀豪华包 1']) assert.ok(namedReport.includes(packName), packName);
     const prohibited = /\u5b9d\u53ef\u68a6|L[vV](?:\.|\s*\d+)|\u7b49\u7ea7|\d+\s*\u7ea7/i;
     assert.doesNotMatch(empty, prohibited);

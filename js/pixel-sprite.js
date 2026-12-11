@@ -1,7 +1,8 @@
 (function (root) {
     'use strict';
 
-    const SPRITE_SIZE = 40;
+    const SPRITE_SIZE = 64;
+    const PROCEDURAL_SIZE = 40;
     const ART_WIDTH = 192;
     const ART_HEIGHT = 112;
     const FULLART_WIDTH = 206;
@@ -37,6 +38,8 @@
         steel: ['#8BA5B8', '#DEE0D6', '#85909B', '#7D8C91', '#B8C2B0', 'ruins'],
         fairy: ['#B4A1CB', '#F6DDD7', '#A494B4', '#8DA28C', '#D1CCAA', 'meadow']
     };
+    const TUXEMON_ATLAS = (root.PixelPoke && root.PixelPoke.TuxemonAtlas)
+        || (typeof module !== 'undefined' && module.exports ? require('./tuxemon-atlas.js') : null);
 
     function mulberry32(seed) {
         let state = seed >>> 0;
@@ -432,7 +435,7 @@
     }
 
     function generateFrame(card, palette, variation, frame) {
-        const body = makeBuffer(SPRITE_SIZE, SPRITE_SIZE);
+        const body = makeBuffer(PROCEDURAL_SIZE, PROCEDURAL_SIZE);
         const p = painter(body, -frame);
         const face = drawBody(p, card, palette, variation, frame);
         drawMotif(p, card.primaryType, face, palette, frame);
@@ -450,7 +453,7 @@
                 p.star(point[0], point[1] + ((index + frame) % 2), colors[(index + frame) % colors.length], (index + frame) % 2 + 1);
             });
         }
-        const result = makeBuffer(SPRITE_SIZE, SPRITE_SIZE);
+        const result = makeBuffer(PROCEDURAL_SIZE, PROCEDURAL_SIZE);
         painter(result).ellipse(20, 36, card.archetype === 'quadruped' ? 13 : 10, 2, palette.outline, 52);
         for (let index = 0; index < body.data.length; index += 4) {
             if (body.data[index + 3]) result.data.set(body.data.subarray(index, index + 4), index);
@@ -549,6 +552,284 @@
         return buffer;
     }
 
+    const LENGTH_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31,
+        35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+    const LENGTH_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2,
+        3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    const DISTANCE_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129,
+        193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+    const DISTANCE_EXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6,
+        6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+
+    function createHuffmanTable(lengths) {
+        const maximum = Math.max(...lengths);
+        const counts = new Uint16Array(maximum + 1);
+        lengths.forEach(length => { if (length) counts[length]++; });
+        const nextCode = new Uint16Array(maximum + 1);
+        let code = 0;
+        for (let length = 1; length <= maximum; length++) {
+            code = (code + (counts[length - 1] || 0)) << 1;
+            nextCode[length] = code;
+        }
+        const symbols = Array.from({ length: maximum + 1 }, () => Object.create(null));
+        lengths.forEach((length, symbol) => {
+            if (!length) return;
+            let remaining = nextCode[length]++;
+            let reversed = 0;
+            for (let bit = 0; bit < length; bit++) {
+                reversed = (reversed << 1) | (remaining & 1);
+                remaining >>>= 1;
+            }
+            symbols[length][reversed] = symbol;
+        });
+        return { maximum, symbols };
+    }
+
+    const FIXED_LITERAL_LENGTHS = Array.from({ length: 288 }, (_, symbol) =>
+        symbol <= 143 ? 8 : symbol <= 255 ? 9 : symbol <= 279 ? 7 : 8);
+    const FIXED_LITERAL_TABLE = createHuffmanTable(FIXED_LITERAL_LENGTHS);
+    const FIXED_DISTANCE_TABLE = createHuffmanTable(Array(32).fill(5));
+
+    function inflateDeflate(input) {
+        let bitOffset = 0;
+        let output = [];
+        function readBits(count) {
+            let value = 0;
+            for (let bit = 0; bit < count; bit++) {
+                value |= ((input[bitOffset >>> 3] >>> (bitOffset & 7)) & 1) << bit;
+                bitOffset++;
+            }
+            return value;
+        }
+        function readSymbol(table) {
+            let code = 0;
+            for (let length = 1; length <= table.maximum; length++) {
+                code |= readBits(1) << (length - 1);
+                const symbol = table.symbols[length][code];
+                if (symbol !== undefined) return symbol;
+            }
+            throw new Error('Invalid Tuxemon atlas Huffman code');
+        }
+        function dynamicTables() {
+            const literalCount = readBits(5) + 257;
+            const distanceCount = readBits(5) + 1;
+            const codeCount = readBits(4) + 4;
+            const order = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+            const codeLengths = Array(19).fill(0);
+            for (let index = 0; index < codeCount; index++) codeLengths[order[index]] = readBits(3);
+            const codeTable = createHuffmanTable(codeLengths);
+            const lengths = [];
+            while (lengths.length < literalCount + distanceCount) {
+                const symbol = readSymbol(codeTable);
+                if (symbol <= 15) lengths.push(symbol);
+                else if (symbol === 16) {
+                    const count = readBits(2) + 3;
+                    lengths.push(...Array(count).fill(lengths[lengths.length - 1]));
+                } else if (symbol === 17) lengths.push(...Array(readBits(3) + 3).fill(0));
+                else lengths.push(...Array(readBits(7) + 11).fill(0));
+            }
+            return [createHuffmanTable(lengths.slice(0, literalCount)),
+                createHuffmanTable(lengths.slice(literalCount))];
+        }
+
+        let lastBlock = false;
+        while (!lastBlock) {
+            lastBlock = Boolean(readBits(1));
+            const blockType = readBits(2);
+            if (blockType === 0) {
+                bitOffset = (bitOffset + 7) & ~7;
+                const length = readBits(16);
+                if ((length ^ readBits(16)) !== 0xFFFF) throw new Error('Invalid Tuxemon atlas stored block');
+                for (let index = 0; index < length; index++) output.push(readBits(8));
+                continue;
+            }
+            if (blockType === 3) throw new Error('Unsupported Tuxemon atlas deflate block');
+            const [literalTable, distanceTable] = blockType === 1
+                ? [FIXED_LITERAL_TABLE, FIXED_DISTANCE_TABLE] : dynamicTables();
+            while (true) {
+                const symbol = readSymbol(literalTable);
+                if (symbol < 256) output.push(symbol);
+                else if (symbol === 256) break;
+                else {
+                    const lengthIndex = symbol - 257;
+                    const length = LENGTH_BASE[lengthIndex] + readBits(LENGTH_EXTRA[lengthIndex]);
+                    const distanceCode = readSymbol(distanceTable);
+                    const distance = DISTANCE_BASE[distanceCode] + readBits(DISTANCE_EXTRA[distanceCode]);
+                    for (let index = 0; index < length; index++) output.push(output[output.length - distance]);
+                }
+            }
+        }
+        return Uint8Array.from(output);
+    }
+
+    const TUXEMON_BUCKETS = Object.create(null);
+    const TUXEMON_BY_ID = new Map(TUXEMON_ATLAS ? TUXEMON_ATLAS.map(sprite => [sprite.id, sprite]) : []);
+    if (TUXEMON_ATLAS) {
+        TUXEMON_ATLAS.forEach(function (sprite) {
+            sprite.types.forEach(function (type) {
+                if (!TUXEMON_BUCKETS[type]) TUXEMON_BUCKETS[type] = Object.create(null);
+                const bucket = TUXEMON_BUCKETS[type][sprite.tierGroup] || (TUXEMON_BUCKETS[type][sprite.tierGroup] = []);
+                bucket.push(sprite);
+            });
+        });
+    }
+
+    function atlasCandidates(card) {
+        const groups = TUXEMON_BUCKETS[card.primaryType];
+        if (!groups) throw new RangeError('Unknown Tuxemon sprite type: ' + card.primaryType);
+        const tier = card.speciesTier === 'normal'
+            ? card.evolutionStage === '基础·可进化' ? 'basic' : 'evolved' : card.speciesTier;
+        const exact = groups[tier] || [];
+        if (exact.length >= 8) return exact;
+        const compatible = tier === 'basic' || tier === 'evolved'
+            ? ['basic', 'evolved'] : ['pseudo', 'legendary', 'mythical'];
+        return compatible.flatMap(group => groups[group] || []);
+    }
+
+    function decodeBase64(value) {
+        if (typeof root.atob === 'function') {
+            const decoded = root.atob(value);
+            return Uint8Array.from(decoded, character => character.charCodeAt(0));
+        }
+        if (typeof Buffer !== 'undefined') return Uint8Array.from(Buffer.from(value, 'base64'));
+        throw new Error('Base64 decoder is unavailable for the Tuxemon atlas');
+    }
+
+    function hslShiftColor(color, shift) {
+        const [red, green, blue] = rgb(color).map(value => value / 255);
+        const maximum = Math.max(red, green, blue);
+        const minimum = Math.min(red, green, blue);
+        const lightness = (maximum + minimum) / 2;
+        if (lightness <= 0.12 || lightness >= 0.95) return color;
+        const difference = maximum - minimum;
+        let hue = 0;
+        let saturation = 0;
+        if (difference) {
+            saturation = difference / (1 - Math.abs(2 * lightness - 1));
+            if (maximum === red) hue = ((green - blue) / difference) % 6;
+            else if (maximum === green) hue = (blue - red) / difference + 2;
+            else hue = (red - green) / difference + 4;
+            hue = (hue * 60 + shift + 360) % 360;
+        }
+        if (saturation < 0.14) return color;
+        saturation = Math.min(1, saturation * 1.05);
+        const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+        const section = hue / 60;
+        const second = chroma * (1 - Math.abs(section % 2 - 1));
+        let shifted;
+        if (section < 1) shifted = [chroma, second, 0];
+        else if (section < 2) shifted = [second, chroma, 0];
+        else if (section < 3) shifted = [0, chroma, second];
+        else if (section < 4) shifted = [0, second, chroma];
+        else if (section < 5) shifted = [second, 0, chroma];
+        else shifted = [chroma, 0, second];
+        const offset = lightness - chroma / 2;
+        return '#' + shifted.map(value => Math.round((value + offset) * 255).toString(16).padStart(2, '0')).join('');
+    }
+
+    function drawSparkle(buffer, x, y, color, radius) {
+        const p = painter(buffer);
+        p.line(x - radius, y, x + radius, y, color);
+        p.line(x, y - radius, x, y + radius, color);
+        p.pixel(x, y, '#FFFDF2');
+    }
+
+    function makeTuxemonFrames(card, sprite) {
+        const runs = inflateDeflate(decodeBase64(sprite.rle));
+        const source = new Uint8Array(SPRITE_SIZE * SPRITE_SIZE);
+        let cursor = 0;
+        let minX = SPRITE_SIZE;
+        let maxX = -1;
+        let minY = SPRITE_SIZE;
+        let maxY = -1;
+        for (let index = 0; index < runs.length; index += 2) {
+            const count = runs[index];
+            const color = runs[index + 1];
+            for (let pixel = cursor; pixel < cursor + count; pixel++) {
+                source[pixel] = color;
+                if (color) {
+                    const x = pixel % SPRITE_SIZE;
+                    const y = Math.floor(pixel / SPRITE_SIZE);
+                    minX = Math.min(minX, x);
+                    maxX = Math.max(maxX, x);
+                    minY = Math.min(minY, y);
+                    maxY = Math.max(maxY, y);
+                }
+            }
+            cursor += count;
+        }
+        if (cursor !== source.length || maxX < minX) throw new Error('Invalid Tuxemon atlas frame: ' + sprite.id);
+
+        const sourceWidth = maxX - minX + 1;
+        const sourceHeight = maxY - minY + 1;
+        const scale = Math.min(2, 56 / sourceWidth, 56 / sourceHeight);
+        const spriteWidth = Math.max(1, Math.round(sourceWidth * scale));
+        const spriteHeight = Math.max(1, Math.round(sourceHeight * scale));
+        const random = mulberry32((card.seed ^ 0xA17C39D5) >>> 0);
+        const alternate = card.isAltColor;
+        const hueShift = 120 + Math.floor(random() * 101);
+        const colors = sprite.palette.map(color => color && alternate ? hslShiftColor(color, hueShift) : color);
+        const horizontal = Math.floor((SPRITE_SIZE - spriteWidth) / 2);
+        const vertical = 60 - spriteHeight + 1;
+        const bounds = { left: horizontal, right: horizontal + spriteWidth - 1,
+            top: vertical, bottom: vertical + spriteHeight - 1 };
+        const frames = [makeBuffer(SPRITE_SIZE, SPRITE_SIZE), makeBuffer(SPRITE_SIZE, SPRITE_SIZE)];
+        const shadowCenter = Math.round((bounds.left + bounds.right) / 2);
+        const shadowRadius = Math.max(2, Math.min(18, Math.round((bounds.right - bounds.left + 1) * 0.38)));
+        for (let x = Math.max(0, shadowCenter - shadowRadius); x <= Math.min(63, shadowCenter + shadowRadius); x++) {
+            const distance = Math.abs(x - shadowCenter) / shadowRadius;
+            const offset = (62 * SPRITE_SIZE + x) * 4;
+            frames.forEach(frame => {
+                frame.data[offset] = 48;
+                frame.data[offset + 1] = 52;
+                frame.data[offset + 2] = 76;
+                frame.data[offset + 3] = Math.round((1 - distance) * 34);
+            });
+        }
+        for (let y = 0; y < spriteHeight; y++) {
+            const sourceY = minY + Math.min(sourceHeight - 1, Math.floor((y + 0.5) * sourceHeight / spriteHeight));
+            for (let x = 0; x < spriteWidth; x++) {
+                const sourceX = minX + Math.min(sourceWidth - 1, Math.floor((x + 0.5) * sourceWidth / spriteWidth));
+                const index = source[sourceY * SPRITE_SIZE + sourceX];
+                if (!index) continue;
+                const color = rgb(colors[index]);
+                const targetX = x + horizontal;
+                const targetY = y + vertical;
+                [targetY, targetY - 1].forEach((frameY, frameIndex) => {
+                    const offset = (frameY * SPRITE_SIZE + targetX) * 4;
+                    frames[frameIndex].data[offset] = color[0];
+                    frames[frameIndex].data[offset + 1] = color[1];
+                    frames[frameIndex].data[offset + 2] = color[2];
+                    frames[frameIndex].data[offset + 3] = 255;
+                });
+            }
+        }
+        if (card.isShiny || card.isDualEasterEgg) {
+            const colors = card.isDualEasterEgg ? ['#FDE047', '#38BDF8', '#F472B6'] : ['#FEF08A', '#FFFFFF'];
+            for (let index = 0; index < (card.isDualEasterEgg ? 3 : 2); index++) {
+                const span = Math.max(1, bounds.right - bounds.left - 4);
+                const x = Math.max(1, Math.min(62, bounds.left + 2 + Math.floor(random() * span)));
+                const y = Math.max(1, Math.min(58, bounds.top + 2 + Math.floor(random() * Math.max(1, bounds.bottom - bounds.top - 3)) - 1));
+                drawSparkle(frames[1], x, y, colors[index], index === 0 ? 1 : 2);
+            }
+        }
+        return frames;
+    }
+
+    function centerProceduralFrame(source) {
+        const buffer = makeBuffer(SPRITE_SIZE, SPRITE_SIZE);
+        const offsetX = Math.floor((SPRITE_SIZE - source.width) / 2);
+        const offsetY = 22;
+        for (let y = 0; y < source.height; y++) {
+            for (let x = 0; x < source.width; x++) {
+                const sourceOffset = (y * source.width + x) * 4;
+                const targetOffset = ((y + offsetY) * SPRITE_SIZE + x + offsetX) * 4;
+                buffer.data.set(source.data.subarray(sourceOffset, sourceOffset + 4), targetOffset);
+            }
+        }
+        return buffer;
+    }
+
     function generateSpriteBundle(card, options) {
         options = options || {};
         const palette = paletteFor(card);
@@ -558,9 +839,18 @@
         const backdropHeight = options.backdropHeight === undefined ? ART_HEIGHT : options.backdropHeight;
         const backdrop = generateBackdrop(card, backdropWidth, backdropHeight);
         const fullArtBackdrop = options.fullArtBackdrop || generateBackdrop(card, FULLART_WIDTH, FULLART_HEIGHT);
+        let sprite = TUXEMON_BY_ID.get(card.spriteId);
+        if (!sprite && TUXEMON_ATLAS) {
+            const candidates = atlasCandidates(card);
+            sprite = candidates[Math.floor(random() * candidates.length)];
+        }
+        const frames = sprite ? makeTuxemonFrames(card, sprite) : [
+            centerProceduralFrame(generateFrame(card, palette, variation, 0)),
+            centerProceduralFrame(generateFrame(card, palette, variation, 1))
+        ];
         return {
             width: SPRITE_SIZE, height: SPRITE_SIZE, frameDuration: 650, palette,
-            frames: [generateFrame(card, palette, variation, 0), generateFrame(card, palette, variation, 1)],
+            spriteId: sprite ? sprite.id : null, frames,
             backdrop: backdrop, fullArtBackdrop: fullArtBackdrop
         };
     }

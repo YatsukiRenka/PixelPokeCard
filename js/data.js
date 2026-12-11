@@ -141,18 +141,262 @@
 
     const ARCHETYPES = [
         { id: 'orb', name: '圆团', heightRange: [0.2, 1.2], weightRange: [0.8, 38],
-            nouns: ['团狸', '绒球', '泡团', '珠兽', '团雀', '球螺', '铃兽', '团貂', '云团', '球獭', '珠螈', '团鼠'] },
+            nouns: ['团子', '雪球', '泡泡', '糖团', '小球', '软糖', '果冻', '松果', '铃球', '云团', '星球', '绒团'] },
         { id: 'biped', name: '双足', heightRange: [0.4, 2.3], weightRange: [4, 155],
-            nouns: ['岩猿', '耳兔', '爪猕', '冠蜥', '尾猴', '角猿', '绒猿', '颈鹭', '拳獾', '掌貂', '趾兽', '须狸'] },
+            nouns: ['小武者', '小骑士', '火拳手', '石头人', '木头人', '小战士', '小猎手', '守门人', '小卫士', '云行者', '林中客', '星行者'] },
         { id: 'quadruped', name: '四足', heightRange: [0.3, 2.1], weightRange: [2, 280],
-            nouns: ['尾狐', '角鹿', '蹄獾', '绒狼', '须獭', '鬃驹', '耳貂', '背狸', '角犀', '鬃豹', '纹麂', '掌猫'] },
+            nouns: ['小狐狸', '花斑鹿', '小狗熊', '雪地狼', '河狸', '小马驹', '花猫', '小山羊', '小豹子', '小麋鹿', '灰兔子', '小奶牛'] },
         { id: 'winged', name: '羽翼', heightRange: [0.2, 2.4], weightRange: [0.5, 85],
-            nouns: ['翎雀', '翼蛾', '冠鸮', '羽隼', '尾鸢', '翼蝠', '长鹭', '翅蝉', '羽鸽', '绒鹊', '翼蜓', '翎雉'] },
+            nouns: ['小麻雀', '彩蝴蝶', '猫头鹰', '小猎鹰', '小燕子', '小蝙蝠', '白鹭鸟', '金蝉子', '小白鸽', '喜鹊', '蜻蜓', '小山鸡'] },
         { id: 'armored', name: '甲壳', heightRange: [0.3, 2.5], weightRange: [6, 420],
-            nouns: ['盾龟', '甲獾', '壳蟹', '铠犀', '环蜥', '棘猬', '壳螺', '甲虾', '盾牛', '盔螈', '甲鼬', '棱鳄'] },
+            nouns: ['小乌龟', '甲壳熊', '小螃蟹', '石甲犀', '小蜥蜴', '刺猬', '田螺', '小龙虾', '水牛', '小穿山甲', '小鳄鱼', '金龟子'] },
         { id: 'serpent', name: '游蛇', heightRange: [0.5, 4.8], weightRange: [1.5, 210],
-            nouns: ['环蛇', '鳞鳗', '须蟒', '尾蚺', '游螈', '角虺', '带鳅', '绸蛇', '鬃蛟', '冠鳗', '环蠕', '绒蚓'] }
+            nouns: ['小青蛇', '小鳗鱼', '大蟒蛇', '花纹蛇', '小水蛇', '花蛇', '小泥鳅', '小锦蛇', '小青龙', '海鳗鱼', '蚯蚓', '小蚕宝宝'] }
     ];
+    // 每行依次为类别、中文分类、体态、身高米、体重千克及五个位阶的名称尾词。
+    const CREATURE_ROWS = [
+        ['bird', '飞鸟', 'winged', [0.2, 1.8], [0.3, 18], ['鸟', '飞鸟', '翔鸟', '神鸟', '灵鸟']],
+        ['eagle', '猛禽', 'winged', [0.3, 2.4], [0.8, 35], ['鹰', '雄鹰', '苍鹰', '神鹰', '灵鹰']],
+        ['owl', '夜枭', 'winged', [0.2, 1.2], [0.3, 12], ['夜鸟', '夜枭', '灵枭', '神枭', '幻枭']],
+        ['duck', '水鸟', 'winged', [0.2, 1.2], [0.5, 15], ['鸭', '灵鸭', '水鸭', '神鸭', '幻鸭']],
+        ['chicken', '雏鸡', 'winged', [0.2, 1.2], [0.5, 12], ['鸡', '灵鸡', '雄鸡', '神鸡', '幻鸡']],
+        ['penguin', '企鹅', 'winged', [0.4, 1.6], [3, 45], ['企鹅', '企鹅', '帝企鹅', '神企鹅', '幻企鹅']],
+        ['bat', '蝙蝠', 'winged', [0.2, 1.2], [0.2, 12], ['蝠', '夜蝠', '翼蝠', '神蝠', '幻蝠']],
+        ['leafwing', '叶翼兽', 'winged', [0.3, 1.8], [1, 35], ['叶兽', '叶翼兽', '叶翼兽', '叶翼兽', '叶翼灵']],
+        ['pterosaur', '翼龙', 'winged', [0.6, 3.5], [8, 180], ['翼龙', '翼龙', '翼龙', '神翼龙', '星翼龙']],
+        ['turtle', '甲龟', 'armored', [0.3, 2.5], [4, 350], ['龟', '灵龟', '玄龟', '神龟', '星龟']],
+        ['crab', '蟹', 'armored', [0.2, 1.5], [0.5, 40], ['蟹', '甲蟹', '巨蟹', '神蟹', '幻蟹']],
+        ['hermitCrab', '寄居蟹', 'armored', [0.2, 2.2], [1, 110], ['寄居蟹', '寄居蟹', '寄居蟹', '寄居蟹', '寄居蟹']],
+        ['shrimp', '虾', 'armored', [0.2, 1.5], [0.2, 20], ['虾', '灵虾', '巨虾', '神虾', '幻虾']],
+        ['shell', '贝', 'armored', [0.2, 1.2], [0.5, 35], ['贝', '灵贝', '珠贝', '神贝', '幻贝']],
+        ['salamander', '蝾螈', 'quadruped', [0.2, 1.6], [0.3, 35], ['蝾螈', '蝾螈', '蝾螈', '灵蝾', '幻蝾']],
+        ['frog', '蛙', 'armored', [0.2, 1.2], [0.2, 20], ['蛙', '灵蛙', '巨蛙', '神蛙', '幻蛙']],
+        ['jellyfish', '水母', 'orb', [0.2, 2], [0.2, 35], ['水母', '水母', '水母', '灵水母', '幻水母']],
+        ['octopus', '章鱼', 'orb', [0.2, 2.4], [0.5, 90], ['章鱼', '章鱼', '巨章', '灵章', '幻章']],
+        ['seaSlug', '海蛞蝓', 'orb', [0.2, 1.2], [0.2, 15], ['海蛞蝓', '海蛞蝓', '海蛞蝓', '海蛞蝓', '海蛞蝓']],
+        ['slug', '蛞蝓', 'orb', [0.2, 1.2], [0.2, 15], ['蛞蝓', '蛞蝓', '灵蛞蝓', '幻蛞蝓', '星蛞蝓']],
+        ['snail', '蜗牛', 'armored', [0.2, 1.2], [0.5, 35], ['蜗牛', '蜗牛', '灵蜗', '神蜗', '幻蜗']],
+        ['seaUrchin', '海胆', 'armored', [0.2, 1.2], [0.5, 35], ['海胆', '海胆', '灵海胆', '神海胆', '幻海胆']],
+        ['fish', '游鱼', 'serpent', [0.2, 2.4], [0.3, 65], ['鱼', '游鱼', '灵鱼', '神鱼', '幻鱼']],
+        ['shark', '鲨', 'serpent', [0.6, 5], [5, 800], ['鲨', '巨鲨', '霸鲨', '神鲨', '星鲨']],
+        ['ray', '鳐', 'serpent', [0.4, 3.5], [2, 240], ['鳐', '灵鳐', '巨鳐', '神鳐', '幻鳐']],
+        ['dolphin', '海豚', 'serpent', [0.6, 4], [8, 450], ['海豚', '海豚', '海豚', '灵海豚', '幻海豚']],
+        ['whale', '鲸', 'serpent', [3, 12], [300, 5000], ['鲸', '巨鲸', '巨鲸', '神鲸', '星鲸']],
+        ['eel', '鳗', 'serpent', [0.5, 4], [0.5, 80], ['鳗', '灵鳗', '巨鳗', '神鳗', '幻鳗']],
+        ['crocodile', '鳄', 'armored', [0.6, 5], [6, 800], ['鳄', '巨鳄', '霸鳄', '神鳄', '星鳄']],
+        ['fox', '狐', 'quadruped', [0.3, 1.4], [2, 38], ['狐', '灵狐', '玄狐', '神狐', '幻狐']],
+        ['cat', '猫', 'quadruped', [0.2, 1.2], [1, 35], ['猫', '灵猫', '玄猫', '神猫', '幻猫']],
+        ['lion', '狮', 'quadruped', [0.4, 2.2], [8, 320], ['狮', '雄狮', '战狮', '神狮', '星狮']],
+        ['tiger', '虎', 'quadruped', [0.4, 2.2], [8, 320], ['虎', '猛虎', '战虎', '神虎', '星虎']],
+        ['leopard', '豹', 'quadruped', [0.3, 1.8], [4, 150], ['豹', '灵豹', '战豹', '神豹', '星豹']],
+        ['wolf', '狼', 'quadruped', [0.3, 1.8], [3, 110], ['狼', '灵狼', '战狼', '神狼', '星狼']],
+        ['dog', '犬', 'quadruped', [0.2, 1.5], [2, 80], ['犬', '灵犬', '战犬', '神犬', '星犬']],
+        ['bear', '熊', 'biped', [0.4, 3], [8, 650], ['熊', '巨熊', '战熊', '神熊', '星熊']],
+        ['rabbit', '兔', 'quadruped', [0.2, 1.2], [1, 28], ['兔', '灵兔', '战兔', '神兔', '月兔']],
+        ['mouse', '鼠', 'quadruped', [0.2, 0.8], [0.2, 12], ['鼠', '灵鼠', '玄鼠', '神鼠', '星鼠']],
+        ['deer', '鹿', 'quadruped', [0.5, 2.4], [8, 350], ['鹿', '灵鹿', '角鹿', '神鹿', '星鹿']],
+        ['horse', '马', 'quadruped', [0.5, 2.5], [15, 650], ['马', '灵马', '骏马', '神马', '星马']],
+        ['rhino', '犀', 'quadruped', [0.5, 3], [25, 1800], ['犀', '巨犀', '战犀', '神犀', '星犀']],
+        ['goat', '羊', 'quadruped', [0.3, 1.6], [3, 120], ['羊', '灵羊', '角羊', '神羊', '星羊']],
+        ['elephant', '象', 'quadruped', [0.5, 4], [40, 4000], ['象', '巨象', '战象', '神象', '星象']],
+        ['giraffe', '长颈兽', 'quadruped', [0.6, 5], [10, 1200], ['颈兽', '长颈兽', '长颈兽', '长颈兽', '长颈灵']],
+        ['buffalo', '牛', 'quadruped', [0.5, 2.5], [20, 1000], ['牛', '巨牛', '战牛', '神牛', '星牛']],
+        ['hippo', '河马', 'quadruped', [0.5, 2.5], [20, 1800], ['河马', '河马', '巨河马', '灵河马', '幻河马']],
+        ['pig', '猪', 'quadruped', [0.3, 1.5], [3, 250], ['猪', '灵猪', '巨猪', '神猪', '星猪']],
+        ['anteater', '食蚁兽', 'quadruped', [0.3, 1.5], [2, 60], ['蚁兽', '蚁兽', '食蚁兽', '食蚁兽', '食蚁兽']],
+        ['beaver', '河狸', 'quadruped', [0.3, 1.2], [2, 45], ['河狸', '河狸', '河狸', '灵河狸', '幻河狸']],
+        ['raccoon', '浣熊', 'quadruped', [0.3, 1.2], [2, 35], ['浣熊', '浣熊', '浣熊', '灵浣熊', '幻浣熊']],
+        ['platypus', '鸭嘴兽', 'quadruped', [0.3, 1], [1, 15], ['鸭嘴兽', '鸭嘴兽', '鸭嘴兽', '鸭嘴兽', '鸭嘴兽']],
+        ['armadillo', '犰狳', 'armored', [0.3, 1.4], [2, 70], ['犰狳', '犰狳', '犰狳', '灵犰狳', '幻犰狳']],
+        ['hedgehog', '刺猬', 'armored', [0.2, 1], [0.5, 25], ['刺猬', '刺猬', '刺猬', '灵刺猬', '幻刺猬']],
+        ['ape', '猿猴', 'biped', [0.3, 2.5], [3, 250], ['猴', '猿', '巨猿', '神猿', '星猿']],
+        ['lizard', '蜥蜴', 'quadruped', [0.2, 2], [0.5, 90], ['蜥', '灵蜥', '巨蜥', '神蜥', '星蜥']],
+        ['dinosaur', '恐龙', 'armored', [0.5, 6], [8, 2000], ['恐龙', '恐龙', '巨恐龙', '神恐龙', '星恐龙']],
+        ['dragon', '龙', 'serpent', [0.5, 6], [5, 1800], ['龙', '巨龙', '霸龙', '龙王', '星龙']],
+        ['snake', '蛇', 'serpent', [0.5, 4.8], [0.5, 110], ['蛇', '灵蛇', '巨蟒', '神蛇', '星蛇']],
+        ['butterfly', '蝴蝶', 'winged', [0.1, 0.8], [0.1, 3], ['蝶', '彩蝶', '灵蝶', '神蝶', '幻蝶']],
+        ['moth', '飞蛾', 'winged', [0.1, 0.8], [0.1, 3], ['蛾', '彩蛾', '灵蛾', '神蛾', '幻蛾']],
+        ['spider', '蜘蛛', 'armored', [0.1, 1.2], [0.1, 25], ['蛛', '灵蛛', '巨蛛', '神蛛', '幻蛛']],
+        ['scorpion', '蝎', 'armored', [0.2, 1.2], [0.2, 30], ['蝎', '灵蝎', '巨蝎', '神蝎', '幻蝎']],
+        ['ant', '蚁', 'armored', [0.1, 1.2], [0.1, 30], ['蚁', '甲蚁', '战蚁', '神蚁', '幻蚁']],
+        ['bee', '蜂', 'winged', [0.1, 1], [0.1, 8], ['蜂', '翼蜂', '灵蜂', '神蜂', '幻蜂']],
+        ['mantis', '螳螂', 'armored', [0.2, 1.5], [0.2, 30], ['螳螂', '螳螂', '战螳', '神螳', '幻螳']],
+        ['beetle', '甲虫', 'armored', [0.2, 1.5], [0.2, 60], ['甲虫', '甲虫', '战甲虫', '神甲虫', '幻甲虫']],
+        ['bug', '虫', 'armored', [0.1, 1.2], [0.1, 20], ['虫', '灵虫', '灵虫', '神虫', '幻虫']],
+        ['cocoon', '虫蛹', 'armored', [0.1, 1.2], [0.1, 20], ['蛹', '甲蛹', '灵蛹', '神蛹', '幻蛹']],
+        ['worm', '蠕虫', 'serpent', [0.2, 1.8], [0.1, 15], ['蠕虫', '蠕虫', '巨虫', '灵虫', '幻虫']],
+        ['robot', '机器人', 'biped', [0.4, 2.8], [5, 480], ['机兵', '机甲', '铁卫', '机神', '星机']],
+        ['mechanicalDinosaur', '机械恐龙', 'armored', [0.5, 5], [15, 2000], ['机龙', '机龙', '机龙', '机龙王', '星机龙']],
+        ['mechanicalCat', '机械猫', 'orb', [0.3, 1.5], [3, 85], ['机猫', '机猫', '机猫', '神机猫', '星机猫']],
+        ['cable', '电缆', 'serpent', [0.5, 4.8], [1, 85], ['电缆', '电缆', '灵缆', '神缆', '星缆']],
+        ['eye', '眼球', 'orb', [0.2, 1.5], [0.5, 35], ['眼', '灵眼', '魔眼', '神眼', '星眼']],
+        ['mechanicalEye', '机械眼', 'orb', [0.2, 1.2], [1, 65], ['机眼', '机眼', '机眼', '神机眼', '星机眼']],
+        ['machine', '机械', 'orb', [0.2, 2], [1, 180], ['机灵', '机核', '机核', '机神', '星机']],
+        ['digital', '数码', 'orb', [0.2, 1.8], [0.1, 35], ['数灵', '数灵', '数灵', '数神', '星数灵']],
+        ['knight', '骑士', 'biped', [0.4, 2.5], [5, 280], ['骑士', '骑士', '铁骑', '圣骑', '星骑']],
+        ['chess', '沙棋', 'armored', [0.2, 2.5], [1, 180], ['棋偶', '沙偶', '棋灵', '棋王', '星棋']],
+        ['warrior', '武者', 'biped', [0.4, 2.5], [4, 180], ['武者', '战士', '战将', '战神', '星武']],
+        ['mage', '巫灵', 'biped', [0.3, 2.3], [1, 110], ['巫灵', '巫灵', '幻巫', '巫神', '星巫']],
+        ['humanoid', '人形', 'biped', [0.3, 2.5], [2, 180], ['灵童', '灵者', '战灵', '天尊', '星灵']],
+        ['plant', '草木', 'orb', [0.2, 2.4], [0.5, 110], ['芽', '叶灵', '花灵', '木神', '星花']],
+        ['tree', '树木', 'armored', [0.3, 5], [2, 900], ['树苗', '树灵', '古树', '神木', '星树']],
+        ['mushroom', '蘑菇', 'orb', [0.2, 1.8], [0.5, 50], ['菇', '灵菇', '巨菇', '神菇', '幻菇']],
+        ['flowerLion', '花狮', 'quadruped', [0.3, 1.8], [2, 180], ['花狮', '花狮', '花狮', '神花狮', '幻花狮']],
+        ['seed', '飞种', 'orb', [0.2, 1.2], [0.2, 15], ['飞种', '芽灵', '飞芽', '神芽', '星芽']],
+        ['totem', '图腾', 'armored', [0.3, 3], [2, 350], ['木偶', '图腾', '图腾', '神图腾', '星图腾']],
+        ['door', '灵门', 'armored', [0.4, 3], [4, 280], ['灵门', '灵门', '玄门', '神门', '星门']],
+        ['teapot', '壶', 'orb', [0.2, 1.2], [0.5, 35], ['壶', '灵壶', '玄壶', '神壶', '幻壶']],
+        ['pudding', '布丁', 'orb', [0.2, 1.2], [0.5, 25], ['布丁', '布丁', '灵布丁', '神布丁', '幻布丁']],
+        ['slime', '软团', 'orb', [0.2, 1.8], [0.5, 65], ['团', '软团', '灵团', '神团', '幻团']],
+        ['cell', '细胞', 'orb', [0.2, 1.2], [0.2, 20], ['胞', '灵胞', '晶胞', '神胞', '幻胞']],
+        ['cloud', '云团', 'orb', [0.3, 3], [0.1, 15], ['云团', '云灵', '灵云', '云神', '星云']],
+        ['crystal', '晶体', 'orb', [0.2, 2], [1, 250], ['晶', '晶灵', '晶核', '晶神', '星晶']],
+        ['rock', '岩怪', 'armored', [0.3, 3.5], [8, 1500], ['岩灵', '岩兽', '巨岩', '岩神', '星岩']],
+        ['golem', '岩偶', 'armored', [0.4, 3.5], [10, 1500], ['石偶', '岩偶', '巨偶', '岩神', '星偶']],
+        ['skeleton', '骸骨', 'armored', [0.2, 1.8], [1, 65], ['骨灵', '骸骨', '骨灵', '骨神', '星骨']],
+        ['spirit', '幽灵', 'orb', [0.2, 2], [0.1, 20], ['灵', '幽灵', '幻灵', '古灵', '星灵']],
+        ['wisp', '灵火', 'orb', [0.2, 1.8], [0.1, 10], ['火灵', '焰灵', '幽火', '火神', '星火']],
+        ['fairy', '妖灵', 'orb', [0.2, 1.5], [0.2, 25], ['灵', '妖灵', '幻灵', '灵神', '梦灵']],
+        ['beast', '异兽', 'quadruped', [0.3, 3], [3, 450], ['兽', '异兽', '巨兽', '圣兽', '幻兽']],
+        ['wingedBeast', '翼兽', 'winged', [0.3, 3], [1, 180], ['翼兽', '翼兽', '翼兽', '神翼兽', '幻翼兽']],
+        ['aquatic', '水生', 'serpent', [0.3, 2.4], [1, 90], ['海灵', '水灵', '海灵', '海皇', '幻海灵']]
+    ];
+    const CREATURE_TIERS = ['basic', 'evolved', 'pseudo', 'legendary', 'mythical'];
+    const CREATURE_CLASSES = Object.freeze(Object.fromEntries(CREATURE_ROWS.map(function (row) {
+        return [row[0], Object.freeze({ id: row[0], category: row[1], archetype: row[2],
+            heightRange: row[3], weightRange: row[4],
+            endings: Object.fromEntries(CREATURE_TIERS.map(function (tier, index) {
+                return [tier, [row[5][index], row[5][0]]];
+            })) })];
+    })));
+    // 精确家族优先；部分图像的生物外形与 atlas.shape 的宽泛标签不同。
+    const CREATURE_ID_GROUPS = {
+        turtle: 'forturtle prophetoise ignibus vigueur',
+        eye: 'eyenemy eyesore chromeye uneye lendos',
+        mechanicalEye: 'angrito happito neutrito sadito',
+        bird: 'birdee birdling av8r asudopt cardiling cardinale cardiwing chickadee corvix elofly elostorm elowind flacono hatchling heronquak pairagrim pairagrin raptoucan toucanary tweesher',
+        eagle: 'eaglace', owl: 'howl', penguin: 'tux',
+        bat: 'cherubat noctalo noctula pipis strella',
+        leafwing: 'fruitera f7u1t3ra megafruitera spectera',
+        pterosaur: 'agnsher rhincus vividactil metesaur qetzlrokilus',
+        fox: 'foxfire galnec vulpyre flounce knindling',
+        cat: 'budaye cateye memnomnom miaownolith pyraminx rockitten r0ck1tt3n rockat propellercat',
+        lion: 'criniotherme erythroskyte', tiger: 'tigrock', leopard: 'pantherafira jemuar',
+        mechanicalCat: 'grimachin', flowerLion: 'dandicub dandylion',
+        dog: 'anu medipup doctsky eskipup houndice k9', wolf: 'wolffsky',
+        bear: 'bursa coaldiak flambear furnursus statursus teddisun cubfort urcine',
+        rabbit: 'chibiro lapinou squabbit rabbitosaur volconey', mouse: 'joulraton ziggurat',
+        goat: 'caper crankus', giraffe: 'baoby baobaraffe', horse: 'hoarse equill',
+        hippo: 'hampotamos', elephant: 'pharfan pharavion', deer: 'mystikapi', rhino: 'rinocereed', buffalo: 'ruffalo',
+        raccoon: 'raccscal pickoon', anteater: 'aardorn aardart', beaver: 'b_ver_1', pig: 'cochini',
+        platypus: 'taupypus', armadillo: 'tumbledillo', hedgehog: 'tumblequill sludgehog',
+        ape: 'bamboon capiti capinyah graffiki apeoro tetrchimp chillimp snowrilla sampsack',
+        lizard: 'anoleaf gectile velocitile komodraw komoduel',
+        dinosaur: 'brachifor stegofor carcharock dinoflop devidin devidra deviraptor',
+        dragon: 'agnidon agnigon agnite allagon chloragon dragarbor drokoro exclawvate ferricran mingdyn sapragon saurchin wrougon',
+        mechanicalDinosaur: 'mk01_alpha mk01_beta mk01_delta mk01_gamma mk01_omega mk01_proto',
+        snake: 'abesnaki masknake snaki snokari snock cobarett hissiorite pythonova pythock embazook vivipere vivicinder viviphyta vivisource viviteel vivitrans vivitron foxko legko l3gk0',
+        cable: 'pythwire sockeserp ouroboutlet',
+        spider: 'araignee spighter', scorpion: 'selket selmatek', butterfly: 'fluttaflap',
+        mantis: 'marvantis', ant: 'scarlant myrmison', bee: 'breem tumblebee weavifly',
+        beetle: 'dynastor sumchon bugnin',
+        bug: 'runesquito marvillar chenipode exapode cataspike katapill stonifly tarpeur duggot',
+        cocoon: 'katacoon puparmor cocrune dracune',
+        worm: 'tumbleworm vamporm spoilurm',
+        plant: 'frostuce lettice cohldrabi ninjasmine rosarin toxiris volcoli tourbidi wolololl sapsnap trapsnap beenstalker turnipper pearamanca gourda cacaburr burrlock hoodoll dankush narcileaf shybulb coleorus sclairus weedsea weedlantis sprightly slichen',
+        tree: 'banling bansaken banvengeance conifrost conileaf', mushroom: 'cowpignon',
+        seed: 'coppi helipi parappi uprout',
+        salamander: 'axolightl ampystoma', frog: 'tadcool fribbit',
+        crocodile: 'kroki krokivip leviadile', dolphin: 'dollfin d0llf1n delfeco fordin',
+        fish: 'flisces fluoresfin incandesfin lightmare gupphish gupphire picc shimmerain uglip',
+        ray: 'nostray', shark: 'rhinocarpe sharpfin shnark', whale: 'bigfin', eel: 'golnagi',
+        jellyfish: 'manosting medushock galasces nebufin novaquarius',
+        octopus: 'hectapod skwib squink octabode',
+        seaSlug: 'nudiflot_female nudiflot_male nudikill nudimind lesmagu', slug: 'fuzzlet fuzzina',
+        snail: 'gastronium', seaUrchin: 'urcheedle poinchin',
+        crab: 'shrab dune_pincher', hermitCrab: 'crustagu shelagu', shell: 'sheye',
+        shrimp: 'drashimi tobishimi tsushimi',
+        robot: 'botbot arthrobolt chrome_robo dark_robo hydrone xeon xeon_2 windeye',
+        machine: 'bolt boltnu nut fancair hotline kernel mrmoswitch stomic sprorm sphake uf0',
+        digital: 'trojerror virware pigabyte', door: 'blasdoor woodoor',
+        totem: 'tikoal tikorch', teapot: 'potturmeist potturney', pudding: 'flummby flummack',
+        mage: 'brumi cackleen bewhich', cell: 'primordia legoplaste', cloud: 'bumbulus nimbulex',
+        knight: 'claymorior', chess: 'pawsand bishosand knightsand rooksand regalance',
+        golem: 'imbrickcile bricgard brickhemoth boxorox polyrock conglolem',
+        warrior: 'boxali enduros yamada',
+        humanoid: 'altie angesnow djinnbo konuit loliferno mauai ned sampsage seraphice thumpurn',
+        beast: 'bearloch moloch babysnitch baddrscratch askylpaws snarlon pilthropus zunna hoarseshoo brewdin eruptibus grumpi merlicun nuenflu ruption shammer spycozeus toufigel wendigger frondly lambert',
+        wingedBeast: 'firomenis gryfix',
+        rock: 'glombroc glomon grintot grinflare grintrock rocktot',
+        spirit: 'waysprite foofle ghosteeth possessun demosnow spirain tornicane yiinaang metoxic',
+        fairy: 'ambuwl gliffary lucifice lunight', wisp: 'embra seirein solight', skeleton: 'shull',
+        aquatic: 'bedoo', slime: 'cairfrey jelillow jeluna coproblight'
+    };
+    const CREATURE_BY_SPRITE_ID = Object.freeze(Object.fromEntries(Object.entries(CREATURE_ID_GROUPS).flatMap(function ([creatureClass, ids]) {
+        return ids.split(' ').map(function (id) { return [id, creatureClass]; });
+    })));
+    const CREATURE_KEYWORDS = [
+        [/penguin/, 'penguin'], [/turtle|tortoise/, 'turtle'], [/lobster|crab/, 'crab'],
+        [/fox|vulp/, 'fox'], [/kitten|lynx|cat|miaow/, 'cat'], [/wolf|hound|pup/, 'dog'],
+        [/lion/, 'lion'], [/tiger|tig/, 'tiger'], [/jaguar|panther/, 'leopard'], [/bear|ursus/, 'bear'],
+        [/rabbit|bunny|lapin/, 'rabbit'], [/mouse|rat|hamster/, 'mouse'], [/deer|elk|okapi/, 'deer'],
+        [/horse|pony|unicorn|hoarse/, 'horse'], [/eagle|eagla/, 'eagle'], [/owl/, 'owl'],
+        [/duck/, 'duck'], [/chicken|chick/, 'chicken'], [/bird/, 'bird'], [/bat/, 'bat'],
+        [/butterfly|flutta/, 'butterfly'], [/moth/, 'moth'], [/spider|spight/, 'spider'],
+        [/scorpion/, 'scorpion'], [/beetle/, 'beetle'], [/mantis/, 'mantis'], [/bee/, 'bee'],
+        [/frog|toad|fribbit/, 'frog'], [/axolotl|axolight/, 'salamander'], [/jelly/, 'jellyfish'],
+        [/octo|squid/, 'octopus'], [/shark|shnark/, 'shark'], [/dolphin|dollfin/, 'dolphin'],
+        [/whale/, 'whale'], [/croc|kroki/, 'crocodile'], [/snake|cobra|python|snak/, 'snake'],
+        [/dino|raptor|saur/, 'dinosaur'], [/dragon|drago/, 'dragon'], [/knight/, 'knight'],
+        [/robot|robo/, 'robot'], [/warrior/, 'warrior'], [/mage|witch/, 'mage'],
+        [/ape|chimp|gorilla/, 'ape'], [/slime/, 'slime'], [/orb|eye/, 'eye'],
+        [/mushroom|pignon/, 'mushroom'], [/golem|glolem/, 'golem'], [/wisp/, 'wisp']
+    ];
+    const SHAPE_CREATURE_CLASSES = Object.freeze({
+        flier: 'bird', dragon: 'dragon', serpent: 'snake', piscine: 'fish', leviathan: 'aquatic',
+        polliwog: 'frog', grub: 'bug', varmint: 'beast', hunter: 'beast', landrace: 'beast',
+        brute: 'beast', humanoid: 'humanoid', sprite: 'fairy', blob: 'slime'
+    });
+
+    function classifyCreature(sprite) {
+        if (CREATURE_BY_SPRITE_ID[sprite.id]) return CREATURE_BY_SPRITE_ID[sprite.id];
+        const rule = CREATURE_KEYWORDS.find(function (entry) { return entry[0].test(sprite.id); });
+        return rule ? rule[1] : SHAPE_CREATURE_CLASSES[sprite.shape];
+    }
+
+    function creatureArchetype(sprite) {
+        const creatureClass = classifyCreature(sprite);
+        if (sprite.id === 'propellercat') return 'winged';
+        if (sprite.id === 'dandicub') return 'orb';
+        if (sprite.id === 'bedoo') return 'orb';
+        if (sprite.id === 'breem' || sprite.id === 'runesquito') return 'winged';
+        if (creatureClass === 'chess') return sprite.shape === 'humanoid' ? 'biped' : 'armored';
+        if (creatureClass === 'bear' && (sprite.shape === 'varmint' || sprite.id === 'furnursus')) return 'quadruped';
+        if (creatureClass === 'plant' || creatureClass === 'beast' || creatureClass === 'lizard' || creatureClass === 'dragon') {
+            const shapes = { brute: 'armored', humanoid: 'biped', sprite: 'orb', blob: 'orb', flier: 'winged',
+                dragon: 'armored', serpent: 'serpent', hunter: 'quadruped', varmint: 'quadruped', landrace: 'quadruped' };
+            return shapes[sprite.shape] || CREATURE_CLASSES[creatureClass].archetype;
+        }
+        return CREATURE_CLASSES[creatureClass].archetype;
+    }
+    const SPECIES_TIERS = Object.freeze({
+        normal: Object.freeze({ id: 'normal', label: null }),
+        pseudo: Object.freeze({ id: 'pseudo', label: '准传说', bst: 600, evolutionStage: '最终进化' }),
+        legendary: Object.freeze({ id: 'legendary', label: '传说', bstRange: [660, 680], evolutionStage: '无进化',
+            genderlessChance: 0.85, heightRange: [3, 12], weightRange: [300, 5000] }),
+        mythical: Object.freeze({ id: 'mythical', label: '幻兽', bst: 600, statRange: [90, 110], bstRange: [620, 650], evolutionStage: '无进化' })
+    });
+    const SPECIES_TIER_WEIGHTS = Object.freeze({
+        C: [{ value: 'normal', weight: 100 }],
+        U: [{ value: 'normal', weight: 100 }],
+        R: [{ value: 'normal', weight: 94 }, { value: 'pseudo', weight: 6 }],
+        RR: [{ value: 'normal', weight: 78 }, { value: 'pseudo', weight: 18 },
+            { value: 'legendary', weight: 3 }, { value: 'mythical', weight: 1 }],
+        SR: [{ value: 'normal', weight: 46 }, { value: 'pseudo', weight: 26 },
+            { value: 'legendary', weight: 19 }, { value: 'mythical', weight: 9 }],
+        UR: [{ value: 'normal', weight: 15 }, { value: 'pseudo', weight: 25 },
+            { value: 'legendary', weight: 40 }, { value: 'mythical', weight: 20 }]
+    });
     const RARITY_ORDER = ['C', 'U', 'R', 'RR', 'SR', 'UR'];
     const RARITIES = {
         C: { id: 'C', name: '普通', weight: 0.44, bstRange: [280, 520] },
@@ -180,29 +424,108 @@
         ['serious', '认真', null, null]
     ].map(function (row) { return { id: row[0], name: row[1], up: row[2], down: row[3] }; });
 
-    const NAME_MORPHEMES = {
-        types: {
-            normal: ['绒', '团', '棉', '茸', '暖', '眠', '蓬', '悠', '斑', '柔', '圆', '晨'],
-            fire: ['烬', '炽', '焰', '熔', '灼', '燎', '烁', '焙', '炭', '赤', '燧', '炬'],
-            water: ['汐', '沧', '澜', '涟', '沫', '泠', '淙', '湛', '潺', '漪', '泉', '湾'],
-            grass: ['苔', '蕨', '葵', '蓁', '荫', '藤', '芽', '茵', '蓬叶', '苒', '簇', '芒'],
-            electric: ['霆', '闪', '弧', '赫', '耀', '熠', '烨', '霓', '烁电', '骤', '鸣电', '铄'],
-            ice: ['霜', '凛', '雹', '澈', '凝', '皑', '朔', '淞', '冽', '霭', '雪绒', '寒晶'],
-            fighting: ['劲', '搏', '擂', '锻', '勇', '骁', '跃', '坚', '烈掌', '竞', '踏', '健'],
-            poison: ['瘴', '蚀', '靛', '荼', '晦', '沁', '鸩', '渗', '斑雾', '沤', '黛', '蛰'],
-            ground: ['砾', '垠', '坤', '壤', '垚', '埴', '砂', '丘', '垒', '埂', '尘', '坎'],
-            flying: ['翎', '飒', '岚', '翔', '翩', '翮', '穹', '飘', '扶风', '霁', '绮羽', '凌'],
-            psychic: ['念', '幻', '曜', '瞳', '谧', '弦', '寰', '冥思', '凝眸', '晷', '遥', '星识'],
-            bug: ['蛰', '蜕', '茧', '簧', '织', '翡', '绢', '绒节', '穗', '萤', '螯', '纹翅'],
-            rock: ['峦', '砺', '岫', '硅', '嵘', '磐', '嶙', '碣', '晶砾', '硌', '嵯', '岩玑'],
-            ghost: ['幽', '魇', '寂', '暝', '影', '幔', '朦', '缈', '烛影', '宵', '怅', '雾魄'],
-            dragon: ['苍', '虬', '鳞', '璇', '遒', '昂', '霄', '沧角', '曜脊', '琅', '珑', '岚鳞'],
-            dark: ['黯', '暮', '玄', '隐', '诡', '夜', '墨', '晦月', '暗绒', '匿', '蔽', '乌'],
-            steel: ['铬', '钴', '锆', '铆', '镔', '铎', '锃', '锷', '银榫', '钒', '钨', '镕'],
-            fairy: ['绮', '糖', '绯', '锦', '璎', '缎', '葩', '蕾', '蜜绒', '彩铃', '甜', '绫']
-        },
+    const NAME_POOLS = Object.freeze({
+        basic: Object.freeze({
+            prefixes: ['火绒', '小焰', '泡泡', '露露', '青芽', '电球', '雪绒', '星尘', '团团',
+                '彩糖', '云朵', '暖绒', '月影', '铁豆', '晶岩', '小龙', '微风', '萤火'],
+            endings: ['狐', '猫', '兔', '鼠', '鸭', '狸', '鸟', '龟', '熊', '鹿', '蝶', '蟹', '鱼', '狼', '灵', '龙', '狮', '蛙'],
+            prefixesByType: {
+                normal: ['团团', '云朵', '暖绒', '露露', '棉花', '软糖', '奶油', '圆圆'],
+                fire: ['火绒', '小焰', '暖绒', '萤火', '火苗', '灯火', '暖阳', '红豆'],
+                water: ['泡泡', '露露', '月影', '星尘', '水花', '雨点', '浪花', '清泉'],
+                grass: ['青芽', '萤火', '云朵', '暖绒', '嫩叶', '青草', '花香', '小麦'],
+                electric: ['电球', '星尘', '彩糖', '微风', '闪光', '电火', '金豆', '铃铃'],
+                ice: ['雪绒', '月影', '泡泡', '晶岩', '冰糖', '雪花', '冰晶', '白雪'],
+                fighting: ['铁豆', '小焰', '暖绒', '团团', '拳拳', '勇气', '蹦蹦', '跳跳'],
+                poison: ['月影', '星尘', '青芽', '萤火', '紫雾', '紫豆', '蘑菇', '斑点'],
+                ground: ['晶岩', '铁豆', '团团', '青芽', '沙沙', '泥团', '沙丘', '黄豆'],
+                flying: ['微风', '云朵', '萤火', '星尘', '白云', '轻风', '蓝天', '风铃'],
+                psychic: ['月影', '星尘', '露露', '彩糖', '星光', '月牙', '美梦', '梦游'],
+                bug: ['青芽', '萤火', '彩糖', '露露', '花蜜', '豆豆', '绿叶', '草丛'],
+                rock: ['晶岩', '铁豆', '雪绒', '团团', '石头', '石子', '小山', '山泉'],
+                ghost: ['月影', '星尘', '雪绒', '云朵', '夜灯', '月光', '迷雾', '软绒'],
+                dragon: ['小龙', '星尘', '小焰', '月影', '龙牙', '青鳞', '小角', '星火'],
+                dark: ['月影', '星尘', '暖绒', '铁豆', '夜色', '黑豆', '影子', '夜风'],
+                steel: ['铁豆', '晶岩', '电球', '雪绒', '铜铃', '银豆', '铁球', '齿轮'],
+                fairy: ['彩糖', '露露', '青芽', '云朵', '花糖', '蜜糖', '彩虹', '花瓣']
+            },
+            endingsByType: {
+                normal: ['猫', '兔', '鼠', '灵'], fire: ['狐', '鸭', '鸟', '狮'],
+                water: ['鸭', '鱼', '龟', '狸'], grass: ['鹿', '兔', '蝶', '熊'],
+                electric: ['鼠', '鸟', '兔', '灵'], ice: ['猫', '熊', '鹿', '龟'],
+                fighting: ['熊', '狼', '猿', '狮'], poison: ['狸', '蝶', '蛙', '猫'],
+                ground: ['龟', '熊', '鹿', '蟹'], flying: ['鸟', '鸭', '猫', '灵'],
+                psychic: ['兔', '猫', '灵', '鸟'], bug: ['蝶', '鼠', '蟹', '蛙'],
+                rock: ['熊', '龟', '蟹', '鼠'], ghost: ['猫', '兔', '鸟', '灵'],
+                dragon: ['龙', '狼', '龟', '鸟'], dark: ['狼', '狐', '鸟', '猫'],
+                steel: ['熊', '龟', '鼠', '蟹'], fairy: ['蝶', '兔', '鹿', '灵']
+            }
+        }),
+        evolved: Object.freeze({
+            prefixes: ['烈焰', '苍雷', '沧海', '极冰', '翡翠', '疾风', '绯月', '暗影', '钢翼',
+                '岩石', '幻星', '碧毒', '赤拳', '流沙', '幽火', '赤鳞', '星彩', '银甲'],
+            endings: ['狼', '虎', '鹰', '鲸', '狮', '龙', '豹', '凰', '鹿', '蝎', '龟', '鹤', '熊', '猿', '蝶', '狐', '鸦'],
+            prefixesByType: {
+                normal: ['翡翠', '绯月', '岩石', '星彩'], fire: ['烈焰', '苍雷', '赤炎', '幽火'],
+                water: ['沧海', '深海', '流沙', '岩石'], grass: ['翡翠', '暗影', '绯月', '碧毒'],
+                electric: ['苍雷', '星彩', '烈焰', '幻星'], ice: ['极冰', '绯月', '银甲', '幽火'],
+                fighting: ['赤拳', '烈焰', '钢翼', '苍雷'], poison: ['碧毒', '暗影', '幽火', '翡翠'],
+                ground: ['岩石', '流沙', '翡翠', '烈焰'], flying: ['疾风', '钢翼', '苍雷', '星彩'],
+                psychic: ['幻星', '绯月', '暗影', '星彩'], bug: ['碧毒', '翡翠', '幻星', '星彩'],
+                rock: ['岩石', '银甲', '翡翠', '烈焰'], ghost: ['暗影', '绯月', '幽火', '幻星'],
+                dragon: ['烈焰', '苍雷', '赤鳞', '幻星'], dark: ['暗影', '绯月', '幽火', '苍雷'],
+                steel: ['钢翼', '银甲', '岩石', '苍雷'], fairy: ['绯月', '翡翠', '星彩', '幻星']
+            },
+            endingsByType: {
+                normal: ['鹿', '熊', '狐', '狼'], fire: ['狼', '虎', '狮', '龙'],
+                water: ['鲸', '龙', '龟', '鲨'], grass: ['鹿', '熊', '猿', '蝶'],
+                electric: ['鹰', '狼', '狮', '鸦'], ice: ['豹', '狼', '龟', '鹤'],
+                fighting: ['虎', '猿', '熊', '狼'], poison: ['蝎', '龙', '鹰', '狐'],
+                ground: ['熊', '龟', '鹿', '猿'], flying: ['鹰', '鸟', '鹤', '鸦'],
+                psychic: ['狐', '鹿', '鹰', '凰'], bug: ['蝶', '鹰', '狐', '猿'],
+                rock: ['龟', '熊', '狮', '龙'], ghost: ['狼', '鸦', '鹰', '狐'],
+                dragon: ['龙', '鲸', '鹰', '狮'], dark: ['狼', '鸦', '狐', '鹰'],
+                steel: ['狮', '虎', '鹰', '龟'], fairy: ['凰', '鹿', '蝶', '狐']
+            }
+        }),
+        pseudo: Object.freeze({
+            prefixes: ['烈空', '苍雷', '极霜', '陨铁', '冥影', '赤炎', '星穹', '深海', '碧落', '圣耀', '雷霆', '荒岩', '绯星', '黑曜'],
+            endings: ['暴龙', '巨龙', '霸龙', '巨兽', '龙王', '魔龙', '狮鹫', '战狼', '天马', '巨鲸', '神鹰', '铁骑']
+        }),
+        mythic: Object.freeze({
+            prefixes: ['创世', '时穹', '苍穹', '永夜', '深海', '耀日', '极光', '太古', '星界', '雷域', '绯梦', '月海', '天启', '霜天', '焰心', '圣辉'],
+            endings: ['圣凰', '星龙', '古神', '冥皇', '神鹿', '天尊', '圣兽', '神狼', '幻灵', '星灵', '梦神', '海皇', '雷神', '翼神', '月灵']
+        })
+    });
+    const TYPE_CATEGORY_PREFIXES = Object.freeze({
+        normal: '暖绒', fire: '火焰', water: '深海', grass: '青林', electric: '雷鸣', ice: '极冰',
+        fighting: '赤拳', poison: '碧毒', ground: '晶岩', flying: '疾风', psychic: '星辉', bug: '萤火',
+        rock: '陨铁', ghost: '幽影', dragon: '苍雷', dark: '暗影', steel: '银甲', fairy: '绯月'
+    });
+    const ARCHETYPE_CATEGORY_ENDINGS = Object.freeze({
+        orb: '软团', biped: '勇士', quadruped: '兽', winged: '鹰', armored: '龟', serpent: '龙'
+    });
+    const PSEUDO_CATEGORY_ENDINGS = Object.freeze({
+        normal: '天马', fire: '龙', water: '巨鲸', grass: '神鹿', electric: '神鹰', ice: '巨兽',
+        fighting: '战狼', poison: '巨兽', ground: '铁骑', flying: '神鹰', psychic: '幻灵',
+        bug: '狮鹫', rock: '巨兽', ghost: '魔龙', dragon: '巨龙', dark: '魔龙', steel: '铁骑', fairy: '天马'
+    });
+    const LEGENDARY_CATEGORY_PREFIXES = Object.freeze({
+        normal: '圣辉', fire: '耀日', water: '深海', grass: '碧落', electric: '雷域', ice: '霜天',
+        fighting: '天启', poison: '永夜', ground: '太古', flying: '苍穹', psychic: '时穹', bug: '星界',
+        rock: '陨铁', ghost: '永夜', dragon: '苍穹', dark: '永夜', steel: '圣耀', fairy: '极光'
+    });
+    const MYTHICAL_CATEGORY_PREFIXES = Object.freeze({
+        normal: '星梦', fire: '耀日', water: '月海', grass: '绯梦', electric: '雷域', ice: '极光',
+        fighting: '焰心', poison: '永夜', ground: '太古', flying: '苍穹', psychic: '星界', bug: '绯梦',
+        rock: '陨铁', ghost: '永夜', dragon: '时穹', dark: '永夜', steel: '圣辉', fairy: '极光'
+    });
+    const NAME_MORPHEMES = Object.freeze({
+        types: Object.fromEntries(TYPES.map(function (type) {
+            return [type.id, NAME_POOLS.basic.prefixesByType[type.id].concat(NAME_POOLS.evolved.prefixesByType[type.id])];
+        })),
         archetypes: Object.fromEntries(ARCHETYPES.map(function (archetype) { return [archetype.id, archetype.nouns]; }))
-    };
+    });
 
     // 仅用于阻止原创精灵名与现有角色名碰撞，不参与展示。
     const OFFICIAL_NAME_BLOCKLIST = new Set((
@@ -570,8 +893,10 @@
     }));
 
     const api = {
-        TYPES, TYPE_MAP, POKEDEX_COLORS, ARCHETYPES, RARITIES, RARITY_ORDER, NATURES,
-        TYPE_CHART, PALETTES, NAME_MORPHEMES, OFFICIAL_NAME_BLOCKLIST, ABILITIES,
+        TYPES, TYPE_MAP, POKEDEX_COLORS, ARCHETYPES, CREATURE_CLASSES, classifyCreature, creatureArchetype,
+        RARITIES, RARITY_ORDER, NATURES, SPECIES_TIERS, SPECIES_TIER_WEIGHTS,
+        TYPE_CHART, PALETTES, NAME_POOLS, NAME_MORPHEMES, TYPE_CATEGORY_PREFIXES, ARCHETYPE_CATEGORY_ENDINGS,
+        PSEUDO_CATEGORY_ENDINGS, LEGENDARY_CATEGORY_PREFIXES, MYTHICAL_CATEGORY_PREFIXES, OFFICIAL_NAME_BLOCKLIST, ABILITIES,
         MOVES_BY_TYPE, ABILITY_DESCRIPTIONS, getAbilityDescription, getEffectiveness, computeDefenseSummary
     };
     namespace.Data = api;

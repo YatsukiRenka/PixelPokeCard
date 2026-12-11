@@ -7,6 +7,8 @@
     const MAX_COLLECTION = 200;
     const RARITIES = ['C', 'U', 'R', 'RR', 'SR', 'UR'];
     const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
+    const TIER_COUNTS = ['pseudoCount', 'legendaryCount', 'mythicalCount'];
+    const TIER_LABELS = { normal: null, pseudo: '准传说', legendary: '传说', mythical: '幻兽' };
     const TYPES = [
         'normal', 'fire', 'water', 'grass', 'electric', 'ice',
         'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug',
@@ -32,6 +34,7 @@
             totalCards: 0, totalPacks: 0, packsByType: zeroCounts(Object.keys(PACK_NAMES)),
             rarityCounts: zeroCounts(RARITIES),
             altColorCount: 0, shinyCount: 0, dualEasterEggCount: 0, godPackCount: 0,
+            pseudoCount: 0, legendaryCount: 0, mythicalCount: 0,
             discoveredTypes: [], bestBstCard: null, bestStatCard: null,
             pity: { sinceRR: 0, sinceSR: 0 }, fatMilestoneProgress: 0,
             charge: { slimCount: 10, lastChargeAt: Date.now() },
@@ -68,6 +71,7 @@
         const counts = ['totalCards', 'totalPacks', 'altColorCount', 'shinyCount', 'dualEasterEggCount', 'godPackCount'];
         const inventoryKeys = Object.keys(PACK_NAMES).filter(function (id) { return id !== 'slim'; });
         return isObject(value) && counts.every(function (key) { return isCount(value[key]); })
+            && TIER_COUNTS.every(function (key) { return value[key] === undefined || isCount(value[key]); })
             && validCounts(value.packsByType, Object.keys(PACK_NAMES))
             && validCounts(value.rarityCounts, RARITIES) && validCounts(value.inventory, inventoryKeys)
             && validCounts(value.pity, ['sinceRR', 'sinceSR'])
@@ -91,6 +95,8 @@
             && (card.secondaryType === null || TYPES.includes(card.secondaryType))
             && typeof card.isAltColor === 'boolean' && typeof card.isShiny === 'boolean'
             && typeof card.isDualEasterEgg === 'boolean' && isCount(card.bst)
+            && ((card.speciesTier === undefined && card.speciesTierLabel === undefined)
+                || (Object.hasOwn(TIER_LABELS, card.speciesTier) && card.speciesTierLabel === TIER_LABELS[card.speciesTier]))
             && typeof card.archetype === 'string' && isObject(card.palette);
     }
 
@@ -157,6 +163,12 @@
 
         let collection = read(COLLECTION_KEY, [], validCollection);
         let state = read(STATE_KEY, initialState(), validState);
+        TIER_COUNTS.forEach(function (key) { if (state[key] === undefined) state[key] = 0; });
+        collection.forEach(function (entry) {
+            if (entry.snapshot.speciesTier !== undefined) return;
+            entry.snapshot.speciesTier = 'normal';
+            entry.snapshot.speciesTierLabel = null;
+        });
         if (state.theme === undefined) state.theme = 'dark';
         let lastNameCardId = state.lastNameCardId === undefined ? null : state.lastNameCardId;
         delete state.lastNameCardId;
@@ -194,7 +206,7 @@
 
         function toggleCollect(card) {
             if (removeCollected(card.id)) return { collected: false, count: collection.length, evictedId: null };
-            const snapshotKeys = ['name', 'category', 'rarity', 'primaryType', 'secondaryType',
+            const snapshotKeys = ['name', 'category', 'rarity', 'speciesTier', 'speciesTierLabel', 'primaryType', 'secondaryType',
                 'isAltColor', 'isShiny', 'isDualEasterEgg', 'bst', 'archetype', 'palette'];
             const snapshot = Object.fromEntries(snapshotKeys.map(function (key) { return [key, card[key]]; }));
             collection.unshift({ id: card.id, seed: card.seed, sourceName: card.sourceName,
@@ -235,6 +247,9 @@
         function recordCard(card) {
             state.totalCards += 1;
             state.rarityCounts[card.rarity] += 1;
+            if (card.speciesTier === 'pseudo') state.pseudoCount += 1;
+            if (card.speciesTier === 'legendary') state.legendaryCount += 1;
+            if (card.speciesTier === 'mythical') state.mythicalCount += 1;
             if (card.isAltColor) state.altColorCount += 1;
             if (card.isShiny) state.shinyCount += 1;
             if (card.isDualEasterEgg) state.dualEasterEggCount += 1;
@@ -338,6 +353,7 @@
             RARITIES.map(function (rarity) { return rarity + ' ' + stats.rarityCounts[rarity]; }).join(' / '),
             'RR+ 出货率 ' + highRate + '% · 神包 ' + stats.godPackCount,
             '异色 ' + stats.altColorCount + ' · 闪光 ' + stats.shinyCount + ' · 双耀 ' + stats.dualEasterEggCount,
+            '准传说 ' + stats.pseudoCount + ' / 传说 ' + stats.legendaryCount + ' / 幻兽 ' + stats.mythicalCount,
             '属性图鉴 ' + stats.discoveredTypes.length + '/18 · 成就 ' + unlockedCount + '/' + totalAchievements
         ];
         if (packs) lines.push('卡包：' + packs);

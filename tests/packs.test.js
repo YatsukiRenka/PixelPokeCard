@@ -446,6 +446,29 @@ test('所有包种子可复现且不修改生成卡，排除重复候选并完�
     assert.ok(sorted.cards[0].bst < sorted.cards[1].bst);
 });
 
+test('真实生成器开完 12 种包，位阶与可选隐藏特性完整保留且编号重现一致', () => {
+    const Generator = require('../js/generator.js');
+    const PRNG = require('../js/prng.js');
+    const tiers = new Set();
+    const hiddenStates = new Set();
+    for (const packId of Packs.PACK_ORDER) {
+        const options = () => ({ rng: PRNG.createRng(0x23127), Generator });
+        const result = Packs.openPack(packId, EMPTY_PITY, options());
+        assert.deepEqual(Packs.openPack(packId, EMPTY_PITY, options()), result);
+        for (const card of result.cards) {
+            const traits = Generator.peekSeedTraits(card.seed);
+            assert.equal(card.speciesTier, traits.speciesTier);
+            assert.equal(card.speciesTierLabel, traits.speciesTierLabel);
+            assert.deepEqual(Generator.generateFromId(card.id), { ok: true, card });
+            tiers.add(card.speciesTier);
+            hiddenStates.add(card.abilities.hidden !== null);
+            if (card.abilities.hidden === null) assert.equal(card.abilities.descriptions.hidden, null);
+        }
+    }
+    assert.deepEqual([...tiers].sort(), ['legendary', 'mythical', 'normal', 'pseudo']);
+    assert.deepEqual([...hiddenStates].sort(), [false, true]);
+});
+
 test('时间充能涵盖 0 秒、29 秒、30 秒、离线追赶、满仓与回拨，输入不变', () => {
     assert.deepEqual(Packs.CHARGE_CONFIG, { INITIAL_SLIM: 10, MAX_SLIM: 20, INTERVAL_MS: 30000, FAT_MILESTONE_CARDS: 50 });
     const state = Object.freeze({ slimCount: 10, lastChargeAt: 1000000 });
@@ -529,8 +552,10 @@ test('非法包、计数、时间与随机数显式报错，生成器异常原�
     for (const lastChargeAt of [-1, NaN, Infinity]) {
         assert.throws(() => Packs.computeChargedSlim({ slimCount: 0, lastChargeAt }, 0), RangeError);
     }
-    assert.throws(() => Packs.openPack('slim', EMPTY_PITY, {}), /Generator/);
-    assert.throws(() => Packs.openPack('slim', EMPTY_PITY, { Generator: harness(700).Generator }), /PRNG/);
+    const isolated = vm.createContext({});
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/packs.js'), 'utf8'), isolated);
+    assert.throws(() => isolated.PixelPoke.Packs.openPack('slim', EMPTY_PITY, {}), /Generator/);
+    assert.throws(() => isolated.PixelPoke.Packs.openPack('slim', EMPTY_PITY, { Generator: harness(700).Generator }), /PRNG/);
     const fixture = harness(701);
     for (const value of [-0.1, 1, NaN, Infinity]) {
         assert.throws(() => Packs.openPack('slim', EMPTY_PITY, { Generator: fixture.Generator, rng: { nextFloat: () => value } }), RangeError);

@@ -4,10 +4,11 @@
     const namespace = root.PixelPoke = root.PixelPoke || {};
     const PRNG = namespace.PRNG || (typeof module !== 'undefined' && module.exports ? require('./prng.js') : null);
     const Data = namespace.Data || (typeof module !== 'undefined' && module.exports ? require('./data.js') : null);
-    if (!PRNG || !Data) throw new Error('精灵生成器需要先加载 PRNG 与 Data');
+    const TuxemonAtlas = namespace.TuxemonAtlas || (typeof module !== 'undefined' && module.exports ? require('./tuxemon-atlas.js') : null);
+    if (!PRNG || !Data || !TuxemonAtlas) throw new Error('精灵生成器需要先加载 PRNG、Data 与 TuxemonAtlas');
 
     const DOMAIN_SALTS = Object.freeze({
-        RARITY: 0x52415245, EASTER_EGG: 0x45474753, SPECIES: 0x53504543, STATS: 0x53544154
+        RARITY: 0x52415245, EASTER_EGG: 0x45474753, SPECIES: 0x53504543, STATS: 0x53544154, SPECIES_TIER: 0x54494552
     });
     const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
     const RARITY_WEIGHTS = Data.RARITY_ORDER.map(function (rarity) {
@@ -26,6 +27,28 @@
     const GENDERS = [
         { value: '♂', weight: 0.45 }, { value: '♀', weight: 0.45 }, { value: '无性别', weight: 0.1 }
     ];
+    const SPRITE_BUCKETS = Object.create(null);
+    TuxemonAtlas.forEach(function (sprite) {
+        sprite.types.forEach(function (type) {
+            const groups = SPRITE_BUCKETS[type] || (SPRITE_BUCKETS[type] = Object.create(null));
+            (groups[sprite.tierGroup] || (groups[sprite.tierGroup] = [])).push(sprite);
+        });
+    });
+
+    function visualTier(traits, evolutionStage) {
+        return traits.speciesTier === 'normal' ? evolutionStage === '基础·可进化' ? 'basic' : 'evolved' : traits.speciesTier;
+    }
+
+    function selectSprite(traits, evolutionStage) {
+        const groups = SPRITE_BUCKETS[traits.primaryType];
+        const tier = visualTier(traits, evolutionStage);
+        const exact = groups[tier] || [];
+        const compatible = tier === 'basic' || tier === 'evolved' ? ['basic', 'evolved'] : ['pseudo', 'legendary', 'mythical'];
+        const candidates = exact.length >= 8 ? exact : compatible.flatMap(function (group) { return groups[group] || []; });
+        const rng = PRNG.createRng((traits.seed ^ 0x51F15EED) >>> 0);
+        rng.nextFloat(); // 对齐绘图随机流的 variation 抽取。
+        return candidates[Math.floor(rng.nextFloat() * candidates.length)];
+    }
 
     function readTraits(seed) {
         const rootRng = PRNG.createRng(seed);
@@ -33,6 +56,7 @@
         const eggRng = rootRng.fork(DOMAIN_SALTS.EASTER_EGG);
         const speciesRng = rootRng.fork(DOMAIN_SALTS.SPECIES);
         const rarity = rarityRng.weightedPick(RARITY_WEIGHTS);
+        const speciesTier = rootRng.fork(DOMAIN_SALTS.SPECIES_TIER).weightedPick(Data.SPECIES_TIER_WEIGHTS[rarity]);
         const isAltColor = eggRng.chance(0.06);
         const isShiny = eggRng.chance(0.04);
         const primaryIndex = speciesRng.nextInt(0, Data.TYPES.length - 1);
@@ -43,7 +67,8 @@
             secondaryType = Data.TYPES[otherIndex >= primaryIndex ? otherIndex + 1 : otherIndex].id;
         }
         return {
-            traits: { seed, rarity, isAltColor, isShiny, isDualEasterEgg: isAltColor && isShiny, primaryType, secondaryType },
+            traits: { seed, rarity, isAltColor, isShiny, isDualEasterEgg: isAltColor && isShiny, primaryType, secondaryType,
+                speciesTier, speciesTierLabel: Data.SPECIES_TIERS[speciesTier].label },
             speciesRng, statsRng: rootRng.fork(DOMAIN_SALTS.STATS)
         };
     }
@@ -140,23 +165,63 @@
         return ['普通', '普通', '2V', '3V', '4V', '5V 极品', '6V 完美'][count];
     }
 
-    function createName(typeId, archetype, rng) {
-        const prefix = rng.pick(Data.NAME_MORPHEMES.types[typeId]);
-        const nouns = Data.NAME_MORPHEMES.archetypes[archetype.id];
+    function createBaseStats(traits, rng) {
+        if (traits.speciesTier === 'mythical' && rng.chance(0.5)) {
+            const values = [];
+            for (let index = 0; index < 3; index += 1) {
+                const offset = rng.nextInt(-10, 10);
+                values.push(100 + offset, 100 - offset);
+            }
+            const shuffled = rng.shuffle(values);
+            return { bst: 600, spreadArchetype: 'balanced',
+                baseStats: Object.fromEntries(STAT_KEYS.map(function (key, index) { return [key, shuffled[index]]; })) };
+        }
+        let bst;
+        if (traits.speciesTier === 'pseudo') bst = Data.SPECIES_TIERS.pseudo.bst;
+        else if (traits.speciesTier === 'legendary') bst = rng.nextInt(...Data.SPECIES_TIERS.legendary.bstRange);
+        else if (traits.speciesTier === 'mythical') bst = rng.nextInt(...Data.SPECIES_TIERS.mythical.bstRange);
+        else {
+            const range = Data.RARITIES[traits.rarity].bstRange;
+            bst = traits.rarity === 'C' && rng.chance(0.08) ? rng.nextInt(521, 535) : rng.nextInt(range[0], range[1]);
+        }
+        const spreadArchetype = rng.pick(Object.keys(SPREADS));
+        return { bst, spreadArchetype, baseStats: allocateStats(bst, spreadArchetype, rng) };
+    }
+
+    function createName(traits, evolutionStage, creature, rng) {
+        const poolId = traits.speciesTier === 'normal' ? (evolutionStage === '基础·可进化' ? 'basic' : 'evolved')
+            : traits.speciesTier === 'pseudo' ? 'pseudo' : 'mythic';
+        const pool = Data.NAME_POOLS[poolId];
+        const rarePrefixes = traits.speciesTier === 'mythical' ? Data.MYTHICAL_CATEGORY_PREFIXES : Data.LEGENDARY_CATEGORY_PREFIXES;
+        const prefixes = pool.prefixesByType ? pool.prefixesByType[traits.primaryType] : [rarePrefixes[traits.primaryType], Data.TYPE_CATEGORY_PREFIXES[traits.primaryType]];
+        const replacements = { 小龙: '星尘', 龙牙: '星火', 青鳞: '青光', 钢翼: '钢辉', 赤鳞: '赤辉', 蘑菇: '紫雾' };
+        const chosen = rng.pick(prefixes);
+        const prefix = replacements[chosen] || chosen;
+        const nouns = creature.endings[visualTier(traits, evolutionStage)];
         const start = rng.nextInt(0, nouns.length - 1);
-        for (let offset = 0; offset < nouns.length; offset += 1) {
-            const name = prefix + nouns[(start + offset) % nouns.length];
+        for (let offset = 0; offset < nouns.length + prefixes.length; offset += 1) {
+            const ending = nouns[(start + offset) % nouns.length];
+            const candidatePrefix = offset < nouns.length ? prefix : prefixes[(offset - nouns.length) % prefixes.length];
+            const safePrefix = replacements[candidatePrefix] || candidatePrefix;
+            const name = safePrefix + ending;
             if (!Data.OFFICIAL_NAME_BLOCKLIST.has(PRNG.hashNameToSeed(name))) return name;
         }
         throw new Error('精灵命名词库没有可用组合');
     }
 
-    function createAbilities(primaryType, secondaryType, rng) {
+    function createCategory(traits, creature, name) {
+        const prefix = Data.TYPE_CATEGORY_PREFIXES[traits.primaryType];
+        const category = prefix + creature.category + '精灵';
+        return category.includes(name) ? creature.category + '守护精灵' : category;
+    }
+
+    function createAbilities(primaryType, secondaryType, speciesTier, rng) {
         const pool = Data.ABILITIES.byType[primaryType].concat(secondaryType ? Data.ABILITIES.byType[secondaryType] : []);
         const candidates = rng.shuffle(pool);
+        const rareSpecies = speciesTier === 'legendary' || speciesTier === 'mythical';
         return {
-            primary: candidates[0], secondary: rng.chance(0.5) ? candidates[1] : null,
-            hidden: rng.pick(Data.ABILITIES.hidden)
+            primary: candidates[0], secondary: rng.chance(rareSpecies ? 0.2 : 0.5) ? candidates[1] : null,
+            hidden: rng.chance(rareSpecies ? 0.25 : 0.4) ? rng.pick(Data.ABILITIES.hidden) : null
         };
     }
 
@@ -164,7 +229,7 @@
         return {
             primary: Data.getAbilityDescription(abilities.primary),
             secondary: abilities.secondary === null ? null : Data.getAbilityDescription(abilities.secondary),
-            hidden: Data.getAbilityDescription(abilities.hidden)
+            hidden: abilities.hidden === null ? null : Data.getAbilityDescription(abilities.hidden)
         };
     }
 
@@ -183,18 +248,25 @@
             throw new TypeError('精灵来源姓名必须是文字或 null');
         }
         const { traits, speciesRng, statsRng } = readTraits(seed);
-        const { rarity, primaryType, secondaryType } = traits;
-        const archetype = speciesRng.pick(Data.ARCHETYPES);
+        const { primaryType, secondaryType, speciesTier } = traits;
+        const tier = Data.SPECIES_TIERS[speciesTier];
+        speciesRng.pick(Data.ARCHETYPES); // 保留演化阶段之前的随机流位置。
         const palette = { ...speciesRng.pick(Data.PALETTES[primaryType][traits.isAltColor ? 'alt' : 'normal']) };
-        const name = createName(primaryType, archetype, speciesRng);
-        const dimension = speciesRng.nextFloat();
-        const heightM = Math.round((archetype.heightRange[0] + dimension * (archetype.heightRange[1] - archetype.heightRange[0])) * 10) / 10;
+        const evolutionStage = speciesTier === 'normal' ? speciesRng.pick(EVOLUTION_STAGES) : tier.evolutionStage;
+        const sprite = selectSprite(traits, evolutionStage);
+        const creatureClass = Data.classifyCreature(sprite);
+        const creature = Data.CREATURE_CLASSES[creatureClass];
+        const archetype = Data.creatureArchetype(sprite);
+        const name = createName(traits, evolutionStage, creature, speciesRng);
+        const gender = speciesTier === 'mythical' ? '无性别' : speciesTier === 'legendary'
+            ? (speciesRng.chance(tier.genderlessChance) ? '无性别' : speciesRng.pick(['♂', '♀'])) : speciesRng.weightedPick(GENDERS);
+        const dimensions = creature;
+        const stage = sprite.stage === 'basic' ? 0 : sprite.stage === 'stage1' ? 1 : 2;
+        const dimension = (stage + speciesRng.nextFloat()) / 3;
+        const heightM = Math.round((dimensions.heightRange[0] + dimension * (dimensions.heightRange[1] - dimensions.heightRange[0])) * 10) / 10;
         const massPosition = Math.min(1, dimension * dimension * (0.85 + speciesRng.nextFloat() * 0.3));
-        const weightKg = Math.round((archetype.weightRange[0] + massPosition * (archetype.weightRange[1] - archetype.weightRange[0])) * 10) / 10;
-        const range = Data.RARITIES[rarity].bstRange;
-        const bst = rarity === 'C' && statsRng.chance(0.08) ? statsRng.nextInt(521, 535) : statsRng.nextInt(range[0], range[1]);
-        const spreadArchetype = statsRng.pick(Object.keys(SPREADS));
-        const baseStats = allocateStats(bst, spreadArchetype, statsRng);
+        const weightKg = Math.round((dimensions.weightRange[0] + massPosition * (dimensions.weightRange[1] - dimensions.weightRange[0])) * 10) / 10;
+        const { bst, spreadArchetype, baseStats } = createBaseStats(traits, statsRng);
         const ivs = createIvs(traits, statsRng);
         const maxIvCount = STAT_KEYS.filter(function (key) { return ivs[key] === 31; }).length;
         const higherOffense = baseStats.atk >= baseStats.spa ? 'atk' : 'spa';
@@ -202,12 +274,12 @@
             return nature.up !== null && nature.down !== higherOffense;
         }) : Data.NATURES;
         const nature = { ...statsRng.pick(naturePool) };
-        const abilities = createAbilities(primaryType, secondaryType, speciesRng);
+        const abilities = createAbilities(primaryType, secondaryType, speciesTier, speciesRng);
         return {
             ...traits, id: PRNG.encodeId(seed), sourceName: opts.sourceName === undefined ? null : opts.sourceName,
-            name, category: name + '精灵', primaryTypeName: Data.TYPE_MAP[primaryType].name,
+            name, category: createCategory(traits, creature, name), primaryTypeName: Data.TYPE_MAP[primaryType].name,
             secondaryTypeName: secondaryType ? Data.TYPE_MAP[secondaryType].name : null,
-            archetype: archetype.id, evolutionStage: speciesRng.pick(EVOLUTION_STAGES), gender: speciesRng.weightedPick(GENDERS),
+            archetype, spriteId: sprite.id, spriteShape: sprite.shape, creatureClass, evolutionStage, gender,
             heightM, weightKg, pokedexColorKey: palette.pokedexColorKey, pokedexColor: palette.pokedexColor, palette,
             abilities: { ...abilities, descriptions: describeAbilities(abilities) }, spreadArchetype, baseStats, bst, ivs,
             maxIvCount, ivVerdict: getIvVerdict(maxIvCount, traits.isDualEasterEgg), nature,

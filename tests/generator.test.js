@@ -9,6 +9,8 @@ const { performance } = require('node:perf_hooks');
 const PRNG = require('../js/prng.js');
 const Data = require('../js/data.js');
 const Generator = require('../js/generator.js');
+const TuxemonAtlas = require('../js/tuxemon-atlas.js');
+const ATLAS_BY_ID = new Map(TuxemonAtlas.map(function (sprite) { return [sprite.id, sprite]; }));
 
 const STAT_KEYS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'];
 const TYPE_IDS = ['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground',
@@ -73,9 +75,14 @@ function collectMetrics(cards) {
 function verifyCard(card) {
     assert.ok(Number.isInteger(card.seed) && card.seed >= 0 && card.seed <= 0xFFFFFFFF);
     assert.equal(card.id, PRNG.encodeId(card.seed));
-    assert.ok(Array.from(card.name).length >= 2 && Array.from(card.name).length <= 4);
+    assert.ok(Array.from(card.name).length >= 2 && Array.from(card.name).length <= 5);
+    assert.match(card.name, /^[\u4E00-\u9FFF]{2,5}$/);
+    assert.doesNotMatch(card.name, /[昂虬垚埴翮荼沤锆铪硅铴隼蛟鸮蚺磐]|须狸|颈鹭|尾鸢|壳螺|\u5b9d\u53ef\u68a6/);
     assert.ok(!Data.OFFICIAL_NAME_BLOCKLIST.has(PRNG.hashNameToSeed(card.name)));
     assert.ok(card.category.endsWith('精灵'));
+    assert.notEqual(card.category, card.name + '精灵');
+    assert.ok(!card.category.includes(card.name), card.name + ' / ' + card.category);
+    assert.equal(card.speciesTierLabel, Data.SPECIES_TIERS[card.speciesTier].label);
     assert.equal(card.primaryTypeName, Data.TYPE_MAP[card.primaryType].name);
     assert.equal(card.secondaryTypeName, card.secondaryType === null ? null : Data.TYPE_MAP[card.secondaryType].name);
     assert.notEqual(card.primaryType, card.secondaryType);
@@ -85,8 +92,15 @@ function verifyCard(card) {
         assert.ok(Number.isInteger(card.baseStats[key]) && card.baseStats[key] >= 20 && card.baseStats[key] <= 180);
         assert.ok(Number.isInteger(card.ivs[key]) && card.ivs[key] >= 0 && card.ivs[key] <= 31);
     }
-    const range = Data.RARITIES[card.rarity].bstRange;
+    const range = card.speciesTier === 'pseudo' ? [600, 600] : card.speciesTier === 'legendary' ? [660, 680]
+        : card.speciesTier === 'mythical' ? (card.bst === 600 ? [600, 600] : [620, 650]) : Data.RARITIES[card.rarity].bstRange;
     assert.ok(card.bst >= range[0] && card.bst <= (card.rarity === 'C' ? 535 : range[1]));
+    if (card.speciesTier === 'pseudo') assert.equal(card.evolutionStage, '最终进化');
+    if (card.speciesTier === 'legendary' || card.speciesTier === 'mythical') assert.equal(card.evolutionStage, '无进化');
+    if (card.speciesTier === 'mythical') {
+        assert.equal(card.gender, '无性别');
+        if (card.bst === 600) assert.ok(Object.values(card.baseStats).every(function (value) { return value >= 90 && value <= 110; }));
+    }
     assert.equal(card.maxIvCount, Object.values(card.ivs).filter(function (iv) { return iv === 31; }).length);
     assert.equal(card.pokedexColorKey, card.palette.pokedexColorKey);
     assert.equal(card.pokedexColor, card.palette.pokedexColor);
@@ -94,9 +108,18 @@ function verifyCard(card) {
     const palettePool = Data.PALETTES[card.primaryType][card.isAltColor ? 'alt' : 'normal'];
     assert.ok(palettePool.some(function (palette) { return palette.id === card.palette.id; }));
     assert.deepEqual(card.finalStats, calculateStats(card.baseStats, card.ivs, card.nature));
-    const archetype = Data.ARCHETYPES.find(function (entry) { return entry.id === card.archetype; });
-    assert.ok(card.heightM >= archetype.heightRange[0] && card.heightM <= archetype.heightRange[1]);
-    assert.ok(card.weightKg >= archetype.weightRange[0] && card.weightKg <= archetype.weightRange[1]);
+    const sprite = ATLAS_BY_ID.get(card.spriteId);
+    assert.ok(sprite, card.spriteId);
+    assert.equal(card.spriteShape, sprite.shape);
+    assert.ok(sprite.types.includes(card.primaryType));
+    assert.equal(card.creatureClass, Data.classifyCreature(sprite));
+    assert.equal(card.archetype, Data.creatureArchetype(sprite));
+    const creature = Data.CREATURE_CLASSES[card.creatureClass];
+    assert.ok(card.heightM >= creature.heightRange[0] && card.heightM <= creature.heightRange[1]);
+    assert.ok(card.weightKg >= creature.weightRange[0] && card.weightKg <= creature.weightRange[1]);
+    const visualTier = card.speciesTier === 'normal' ? card.evolutionStage === '基础·可进化' ? 'basic' : 'evolved' : card.speciesTier;
+    assert.ok(creature.endings[visualTier].some(function (ending) { return card.name.endsWith(ending); }), sprite.id + ': ' + card.name);
+    assert.ok(card.category.includes(creature.category), sprite.id + ': ' + card.category);
     assert.ok(['基础·可进化', '一阶·可进化', '最终进化', '无进化'].includes(card.evolutionStage));
     assert.ok(['♂', '♀', '无性别'].includes(card.gender));
     assert.deepEqual(card.defense, Data.computeDefenseSummary(card.primaryType, card.secondaryType));
@@ -116,11 +139,11 @@ function verifyMovesAndAbilities(card) {
     }
     const abilities = [card.abilities.primary, card.abilities.secondary, card.abilities.hidden].filter(function (value) { return value !== null; });
     assert.equal(new Set(abilities).size, abilities.length);
-    assert.equal(abilities.length, card.abilities.secondary === null ? 2 : 3);
+    assert.equal(abilities.length, 1 + Number(card.abilities.secondary !== null) + Number(card.abilities.hidden !== null));
     const pool = Data.ABILITIES.byType[card.primaryType].concat(card.secondaryType ? Data.ABILITIES.byType[card.secondaryType] : []);
     assert.ok(pool.includes(card.abilities.primary));
     if (card.abilities.secondary) assert.ok(pool.includes(card.abilities.secondary));
-    assert.ok(Data.ABILITIES.hidden.includes(card.abilities.hidden));
+    if (card.abilities.hidden !== null) assert.ok(Data.ABILITIES.hidden.includes(card.abilities.hidden));
     for (const key of ['primary', 'secondary', 'hidden']) {
         const ability = card.abilities[key];
         const description = card.abilities.descriptions[key];
@@ -275,7 +298,10 @@ test('姓名 NFC、UTF-8 黄金哈希与 32 码点输入边界', function () {
 test('经典浏览器脚本与 CommonJS 同一结果，随机种子优先 crypto', function () {
     const context = { TextEncoder, crypto: { getRandomValues: function (values) { values[0] = 0xFEDCBA98; return values; } } };
     vm.createContext(context);
-    SOURCE_TEXTS.forEach(function (source, index) { vm.runInContext(source, context, { filename: SOURCE_PATHS[index] }); });
+    SOURCE_TEXTS.forEach(function (source, index) {
+        if (index === 2) vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/tuxemon-atlas.js'), 'utf8'), context);
+        vm.runInContext(source, context, { filename: SOURCE_PATHS[index] });
+    });
     assert.equal(context.PixelPoke.PRNG.randomSeed(), 0xFEDCBA98);
     assert.equal(JSON.stringify(context.PixelPoke.Generator.generateFromSeed(98765)), JSON.stringify(Generator.generateFromSeed(98765)));
     assert.equal(context.PixelPoke.PRNG.hashNameToSeed('é'), PRNG.hashNameToSeed('e\u0301'));
@@ -422,6 +448,208 @@ test('完整调色板、十色图鉴、六骨架与原创词库规模', function
     }
 });
 
+test('四组名称组合完整可读，基础与进化词库分离，分类不复述名称', function () {
+    assert.deepEqual(Object.keys(Data.NAME_POOLS), ['basic', 'evolved', 'pseudo', 'mythic']);
+    const candidates = {};
+    for (const [id, pool] of Object.entries(Data.NAME_POOLS)) {
+        const names = TYPE_IDS.flatMap(function (type) {
+            const prefixes = pool.prefixesByType ? pool.prefixesByType[type] : pool.prefixes;
+            const endings = pool.endingsByType ? pool.endingsByType[type] : pool.endings;
+            return prefixes.flatMap(prefix => endings.map(ending => prefix + ending));
+        });
+        candidates[id] = new Set(names);
+        for (const name of candidates[id]) {
+            assert.match(name, /^[\u4E00-\u9FFF]{2,4}$/);
+            assert.doesNotMatch(name, /[昂虬垚埴翮荼沤锆铪硅铴隼蛟鸮蚺磐]|须狸|颈鹭|尾鸢|壳螺|\u5b9d\u53ef\u68a6/);
+            if (id === 'pseudo' || id === 'mythic') assert.ok(name.length >= 3);
+        }
+    }
+    for (const name of candidates.basic) assert.ok(!candidates.evolved.has(name));
+    for (const type of TYPE_IDS) {
+        assert.ok(new Set(Data.NAME_MORPHEMES.types[type]).size >= 12);
+        assert.deepEqual(Data.NAME_MORPHEMES.types[type],
+            Data.NAME_POOLS.basic.prefixesByType[type].concat(Data.NAME_POOLS.evolved.prefixesByType[type]));
+    }
+    for (const [id, names] of Object.entries({ basic: ['火绒狐', '泡泡鸭', '团团熊', '雪绒猫', '彩糖蝶', '云朵灵', '星尘兔'],
+        evolved: ['烈焰狼', '沧海鲸', '苍雷鹰', '极冰豹', '绯月狐', '钢翼狮', '翡翠鹿'],
+        pseudo: ['苍雷巨龙', '陨铁巨兽', '圣耀狮鹫', '冥影魔龙'],
+        mythic: ['苍穹圣凰', '时穹星龙', '永夜冥皇', '绯梦星灵', '极光幻灵'] })) {
+        for (const name of names) assert.ok(candidates[id].has(name), name);
+    }
+    for (const card of samples) {
+        const tier = card.speciesTier === 'normal' ? (card.evolutionStage === '基础·可进化' ? 'basic' : 'evolved') : card.speciesTier;
+        const endings = Data.CREATURE_CLASSES[card.creatureClass].endings[tier];
+        assert.ok(endings.some(function (ending) { return card.name.endsWith(ending); }), card.spriteId + ': ' + card.name);
+        assert.notEqual(card.category, card.name + '精灵');
+    }
+    const original = Generator.generateFromSeed(0);
+    const blocked = PRNG.hashNameToSeed(original.name);
+    Data.OFFICIAL_NAME_BLOCKLIST.add(blocked);
+    try {
+        assert.notEqual(Generator.generateFromSeed(0).name, original.name);
+    } finally {
+        Data.OFFICIAL_NAME_BLOCKLIST.delete(blocked);
+    }
+});
+
+test('412 个 sprite 均有生物分类，跨 shape 的明确物种保持语义和体态', function (t) {
+    const expectedFamilies = {
+        turtle: 'forturtle prophetoise ignibus vigueur',
+        eye: 'eyenemy eyesore chromeye uneye lendos',
+        mechanicalEye: 'angrito happito neutrito sadito',
+        fox: 'foxfire galnec vulpyre flounce knindling',
+        cat: 'budaye cateye memnomnom miaownolith pyraminx rockitten r0ck1tt3n rockat propellercat',
+        dog: 'anu medipup doctsky eskipup houndice k9', wolf: 'wolffsky',
+        bear: 'bursa coaldiak flambear furnursus statursus teddisun cubfort urcine',
+        rabbit: 'chibiro lapinou squabbit rabbitosaur volconey', mouse: 'joulraton ziggurat',
+        ape: 'bamboon capiti capinyah graffiki apeoro tetrchimp chillimp snowrilla',
+        lizard: 'anoleaf gectile velocitile komodraw komoduel',
+        dinosaur: 'brachifor stegofor carcharock dinoflop devidin devidra deviraptor',
+        mechanicalDinosaur: 'mk01_alpha mk01_beta mk01_delta mk01_gamma mk01_omega mk01_proto',
+        snake: 'foxko legko l3gk0 cobarett hissiorite pythonova masknake abesnaki',
+        cable: 'pythwire sockeserp ouroboutlet',
+        bird: 'birdee birdling asudopt av8r cardinale heronquak',
+        bat: 'cherubat noctalo noctula pipis strella', penguin: 'tux',
+        leafwing: 'fruitera f7u1t3ra megafruitera spectera',
+        pterosaur: 'rhincus vividactil metesaur qetzlrokilus',
+        spider: 'araignee spighter', scorpion: 'selket selmatek', butterfly: 'fluttaflap',
+        bee: 'breem tumblebee weavifly', bug: 'runesquito duggot', beetle: 'dynastor sumchon bugnin',
+        cocoon: 'katacoon puparmor cocrune dracune', skeleton: 'shull', slug: 'fuzzlet fuzzina', seaUrchin: 'poinchin urcheedle',
+        frog: 'fribbit tadcool', salamander: 'axolightl ampystoma',
+        jellyfish: 'manosting medushock galasces nebufin novaquarius',
+        octopus: 'hectapod skwib squink octabode',
+        seaSlug: 'nudiflot_female nudiflot_male nudikill nudimind lesmagu',
+        crab: 'shrab dune_pincher', hermitCrab: 'crustagu shelagu', shrimp: 'drashimi tobishimi tsushimi',
+        dolphin: 'dollfin d0llf1n delfeco fordin', whale: 'bigfin', ray: 'nostray',
+        shark: 'rhinocarpe sharpfin shnark', crocodile: 'kroki krokivip leviadile',
+        robot: 'botbot arthrobolt chrome_robo dark_robo hydrone xeon xeon_2 windeye',
+        mushroom: 'cowpignon', tree: 'banling bansaken banvengeance conifrost conileaf',
+        giraffe: 'baoby baobaraffe', goat: 'caper crankus', horse: 'hoarse equill',
+        deer: 'mystikapi', elephant: 'pharfan pharavion', rhino: 'rinocereed',
+        knight: 'claymorior', chess: 'pawsand bishosand knightsand rooksand regalance',
+        plant: 'trapsnap sapsnap frostuce lettice ninjasmine'
+    };
+    for (const [creatureClass, ids] of Object.entries(expectedFamilies)) {
+        for (const id of ids.split(' ')) assert.equal(Data.classifyCreature(ATLAS_BY_ID.get(id)), creatureClass, id);
+    }
+    const forbiddenNouns = {
+        eye: /龟|狐|鹰|鱼|蛙|马/, mechanicalEye: /龟|狐|鹰|鱼|蛙|马/,
+        slime: /龟|狐|鹰|鱼|蛙|马/, bird: /龟|熊|鱼|蛙|马/,
+        fish: /狐|鹿|鸟|龟|熊/, robot: /蛙|蝶|鱼|龟|狐/,
+        knight: /蛙|蝶|鱼|龟|狐/, frog: /鹰|马|狐|熊/,
+        turtle: /鹰|马|狐|熊/
+    };
+    const classCounts = {};
+    for (const sprite of TuxemonAtlas) {
+        const creatureClass = Data.classifyCreature(sprite);
+        const creature = Data.CREATURE_CLASSES[creatureClass];
+        assert.ok(creature, sprite.id);
+        assert.ok(Data.ARCHETYPES.some(function (entry) { return entry.id === Data.creatureArchetype(sprite); }), sprite.id);
+        assert.ok(creature.heightRange[0] > 0 && creature.heightRange[0] < creature.heightRange[1], sprite.id);
+        assert.ok(creature.weightRange[0] > 0 && creature.weightRange[0] < creature.weightRange[1], sprite.id);
+        for (const tier of ['basic', 'evolved', 'pseudo', 'legendary', 'mythical']) {
+            assert.ok(creature.endings[tier].length > 0, sprite.id + ': ' + tier);
+            for (const ending of creature.endings[tier]) {
+                assert.match(ending, /^[\u4E00-\u9FFF]+$/);
+                if (forbiddenNouns[creatureClass]) assert.doesNotMatch(ending + creature.category, forbiddenNouns[creatureClass], sprite.id);
+            }
+        }
+        classCounts[creatureClass] = (classCounts[creatureClass] || 0) + 1;
+    }
+    assert.equal(Object.values(classCounts).reduce(function (sum, count) { return sum + count; }, 0), 412);
+    const archetypes = { forturtle: 'armored', prophetoise: 'armored', eyenemy: 'orb', eyesore: 'orb',
+        foxfire: 'quadruped', birdee: 'winged', shnark: 'serpent', chrome_robo: 'biped',
+        fribbit: 'armored', spighter: 'armored', fluttaflap: 'winged', propellercat: 'winged' };
+    for (const [id, archetype] of Object.entries(archetypes)) assert.equal(Data.creatureArchetype(ATLAS_BY_ID.get(id)), archetype, id);
+    const shapeFallbacks = { flier: ['bird', 'winged'], dragon: ['dragon', 'armored'], serpent: ['snake', 'serpent'],
+        piscine: ['fish', 'serpent'], leviathan: ['aquatic', 'serpent'], polliwog: ['frog', 'armored'],
+        grub: ['bug', 'armored'], varmint: ['beast', 'quadruped'], hunter: ['beast', 'quadruped'],
+        landrace: ['beast', 'quadruped'], brute: ['beast', 'armored'], humanoid: ['humanoid', 'biped'],
+        sprite: ['fairy', 'orb'], blob: ['slime', 'orb'] };
+    for (const [shape, [creatureClass, archetype]] of Object.entries(shapeFallbacks)) {
+        const sprite = { id: 'unknown', shape };
+        assert.equal(Data.classifyCreature(sprite), creatureClass, shape);
+        assert.equal(Data.creatureArchetype(sprite), archetype, shape);
+    }
+    t.diagnostic('412 sprites; ' + Object.keys(classCounts).length + ' creature classes; 14 body plans');
+});
+
+test('10000 张名称、分类、体态无矛盾和禁词，18 属性与四个位阶全部覆盖', function () {
+    const covered = new Set();
+    for (const card of samples) {
+        verifyCard(card);
+        assert.doesNotMatch(card.name + card.category, /\u5b9d\u53ef\u68a6|L[vV]\.?\s*\d+|\d+\s*\u7ea7|\u7b49\u7ea7/i);
+        covered.add(card.primaryType + ':' + card.speciesTier);
+    }
+    for (const type of TYPE_IDS) {
+        for (const tier of ['normal', 'pseudo', 'legendary', 'mythical']) assert.ok(covered.has(type + ':' + tier), type + ':' + tier);
+    }
+});
+
+test('10000 种子的预检字段与演化阶段保持固定摘要', function () {
+    const traits = Array.from({ length: 10000 }, function (_, seed) {
+        return { ...Generator.peekSeedTraits(seed), evolutionStage: Generator.generateFromSeed(seed).evolutionStage };
+    });
+    const digest = require('node:crypto').createHash('sha256').update(JSON.stringify(traits)).digest('hex');
+    assert.equal(digest, 'b2f98f7adb1c5c61291f439f575b6a562ae224d77ace3d05993707f413ecf079');
+});
+
+test('20 万预检种子按稀有度独立抽取物种位阶，权重与标签精确', function () {
+    assert.deepEqual(Object.fromEntries(Object.entries(Data.SPECIES_TIERS).map(function ([id, tier]) { return [id, tier.label]; })),
+        { normal: null, pseudo: '准传说', legendary: '传说', mythical: '幻兽' });
+    const expected = { C: [100, 0, 0, 0], U: [100, 0, 0, 0], R: [94, 6, 0, 0],
+        RR: [78, 18, 3, 1], SR: [46, 26, 19, 9], UR: [15, 25, 40, 20] };
+    const tiers = Object.keys(Data.SPECIES_TIERS);
+    const counts = Object.fromEntries(Data.RARITY_ORDER.map(function (rarity) {
+        assert.deepEqual(tiers.map(function (tier) {
+            const entry = Data.SPECIES_TIER_WEIGHTS[rarity].find(function (row) { return row.value === tier; });
+            return entry ? entry.weight : 0;
+        }), expected[rarity]);
+        return [rarity, Object.fromEntries(tiers.map(function (tier) { return [tier, 0]; }))];
+    }));
+    const rng = PRNG.createRng(0x71E2CAFE);
+    for (let index = 0; index < 200000; index += 1) {
+        const traits = Generator.peekSeedTraits(rng.nextUint32());
+        counts[traits.rarity][traits.speciesTier] += 1;
+    }
+    for (const rarity of Data.RARITY_ORDER) {
+        const total = Object.values(counts[rarity]).reduce(function (sum, count) { return sum + count; }, 0);
+        tiers.forEach(function (tier, index) {
+            const probability = expected[rarity][index] / 100;
+            if (probability === 0 || probability === 1) assert.equal(counts[rarity][tier], total * probability);
+            else assertBinomial(counts[rarity][tier], total, probability, 5);
+        });
+    }
+});
+
+test('每个位阶 1000 张：种族值、进化、性别、体型与可选特性符合设定', function (t) {
+    const groups = { normal: [], pseudo: [], legendary: [], mythical: [] };
+    const rng = PRNG.createRng(0xA81C217E);
+    for (let attempt = 0; attempt < 1000000 && Object.values(groups).some(function (group) { return group.length < 1000; }); attempt += 1) {
+        const seed = rng.nextUint32();
+        const traits = Generator.peekSeedTraits(seed);
+        if (groups[traits.speciesTier].length < 1000) groups[traits.speciesTier].push(Generator.generateFromSeed(seed));
+    }
+    for (const [tier, cards] of Object.entries(groups)) {
+        assert.equal(cards.length, 1000, tier);
+        cards.forEach(verifyCard);
+        cards.forEach(verifyMovesAndAbilities);
+        const rare = tier === 'legendary' || tier === 'mythical';
+        const hidden = cards.filter(function (card) { return card.abilities.hidden !== null; }).length;
+        const secondary = cards.filter(function (card) { return card.abilities.secondary !== null; }).length;
+        assertBinomial(hidden, cards.length, rare ? 0.25 : 0.4, 5);
+        assertBinomial(secondary, cards.length, rare ? 0.2 : 0.5, 5);
+        assert.ok(hidden > 0 && hidden < cards.length);
+        t.diagnostic(tier + ': hidden ' + hidden + '/1000, secondary ' + secondary + '/1000');
+    }
+    const legendary = groups.legendary;
+    assertBinomial(legendary.filter(function (card) { return card.gender === '无性别'; }).length, legendary.length, 0.85, 5);
+    assert.equal(new Set(legendary.map(function (card) { return card.bst; })).size, 21);
+    const balanced = groups.mythical.filter(function (card) { return card.bst === 600; });
+    assertBinomial(balanced.length, groups.mythical.length, 0.5, 5);
+    assert.equal(new Set(groups.mythical.filter(function (card) { return card.bst !== 600; }).map(function (card) { return card.bst; })).size, 31);
+});
+
 test('25 性格精确修正与全部基础值、个体值的能力公式', function () {
     assert.deepEqual(Data.NATURES.map(function (nature) { return [nature.id, nature.name, nature.up, nature.down]; }), EXPECTED_NATURES);
     assert.equal(Data.NATURES.filter(function (nature) { return nature.up === null && nature.down === null; }).length, 5);
@@ -450,7 +678,6 @@ test('10000 样本：稀有度、类型、彩蛋、黑马与副特性分布', fu
     assertBinomial(metrics.alt, SAMPLE_SIZE, 0.06, 5);
     assertBinomial(metrics.shiny, SAMPLE_SIZE, 0.04, 5);
     assertBinomial(metrics.dualEgg, SAMPLE_SIZE, 0.0024, 5);
-    assertBinomial(metrics.secondaryAbility, SAMPLE_SIZE, 0.5, 5);
     assertBinomial(metrics.darkHorse, metrics.rarityCounts.C, 0.08, 5);
     assert.ok(metrics.bstRanges.C[1] > metrics.bstRanges.UR[0]);
     assert.equal(new Set(samples.map(function (card) { return card.spreadArchetype; })).size, 7);
@@ -487,8 +714,9 @@ test('彩蛋独立于稀有度与类型，双耀六项满值概率为 30%', func
 });
 
 test('500 种子预检字段逐项一致，盐值固定且互异', function () {
-    assert.deepEqual(Object.keys(Generator.DOMAIN_SALTS), ['RARITY', 'EASTER_EGG', 'SPECIES', 'STATS']);
-    assert.equal(new Set(Object.values(Generator.DOMAIN_SALTS)).size, 4);
+    assert.deepEqual(Generator.DOMAIN_SALTS, { RARITY: 0x52415245, EASTER_EGG: 0x45474753, SPECIES: 0x53504543,
+        STATS: 0x53544154, SPECIES_TIER: 0x54494552 });
+    assert.equal(new Set(Object.values(Generator.DOMAIN_SALTS)).size, 5);
     const rng = PRNG.createRng(0xF00D);
     const seeds = [0, 0xFFFFFFFF].concat(Array.from({ length: 498 }, function () { return rng.nextUint32(); }));
     for (const seed of seeds) {
@@ -504,6 +732,8 @@ test('500 种子预检字段逐项一致，盐值固定且互异', function () {
         })));
         assert.equal(traits.isAltColor, eggRng.chance(0.06));
         assert.equal(traits.isShiny, eggRng.chance(0.04));
+        assert.equal(traits.speciesTier, root.fork(Generator.DOMAIN_SALTS.SPECIES_TIER).weightedPick(Data.SPECIES_TIER_WEIGHTS[traits.rarity]));
+        assert.equal(traits.speciesTierLabel, Data.SPECIES_TIERS[traits.speciesTier].label);
         const primaryIndex = speciesRng.nextInt(0, 17);
         assert.equal(traits.primaryType, TYPE_IDS[primaryIndex]);
         const dual = speciesRng.chance(0.55);
